@@ -1,0 +1,205 @@
+/* 
+ * Learnersmall - Custom SCSS
+ * Compiled to css/style.css 
+ */
+
+// Variables
+$primary-dark: #1c2859;
+$teal: #13a789;
+$teal-hover: #0e8c72;
+$light-gray: #f8f9fa;
+$light-teal: #e6f7f4;
+$light-blue: #eef2fb;
+$text-muted: #6c757d;
+
+// Global Styles
+body {
+    font-family: 'Poppins', sans-serif;
+    color: #333;
+}
+
+// Utilities
+.text-primary-dark { color: $primary-dark !important; }
+.text-teal { color: $teal !important; }
+.bg-primary-dark { background-color: $primary-dark !important; }
+.bg-teal { background-color: $teal !important; }
+.bg-light-gray { background-color: $light-gray !important; }
+.bg-light-teal { background-color: $light-teal !important; }
+.bg-light-blue { background-color: $light-blue !important; }
+
+.fs-7 { font-size: 0.9rem !important; }
+.fs-8 { font-size: 0.8rem !important; }
+.tracking-wide { letter-spacing: 2px; }
+
+// Buttons
+.btn-teal {
+    background-color: $teal;
+    color: white;
+    border: none;
+    transition: all 0.3s ease;
+    
+    &:hover {
+        background-color: $teal-hover;
+        color: white;
+        transform: translateY(-2px);
+    }
+}
+
+.btn-outline-teal {
+    border: 2px solid $teal;
+    color: $teal;
+    background: transparent;
+    transition: all 0.3s ease;
+    
+    &:hover {
+        background-color: $teal;
+        color: white;
+    }
+}
+
+.btn-outline-primary-dark {
+    border: 2px solid $primary-dark;
+    color: $primary-dark;
+    background: transparent;
+    transition: all 0.3s ease;
+    
+    &:hover {
+        background-color: $primary-dark;
+        color: white;
+    }
+}
+
+.btn-white {
+    background-color: white;
+    color: $primary-dark;
+    border: none;
+    transition: all 0.3s ease;
+    
+    &:hover {
+        background-color: $teal;
+        color: white;
+    }
+}
+
+.hover-white:hover {
+    color: white !important;
+    opacity: 1 !important;
+}
+
+// Navbar
+.navbar {
+    .nav-link {
+        color: $primary-dark;
+        font-weight: 500;
+        margin: 0 10px;
+        transition: color 0.3s;
+        
+        &:hover, &.active {
+            color: $teal;
+        }
+    }
+}
+
+// Hero Section
+.hero-section {
+    background: linear-gradient(135deg, rgba(230,247,244,0.4) 0%, rgba(255,255,255,1) 100%);
+    overflow: hidden;
+
+    .search-box {
+        max-width: 500px;
+        border: 1px solid rgba(0,0,0,0.05);
+        input {
+            &:focus {
+                box-shadow: none;
+            }
+        }
+    }
+
+    .signature-font {
+        font-family: 'Caveat', cursive, sans-serif;
+        font-style: italic;
+        top: 10%;
+        right: -10%;
+        transform: rotate(-10deg);
+        z-index: 2;
+    }
+    
+    .hero-img {
+        max-width: 100%;
+        border-radius: 20px;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+    }
+}
+
+// Features Mini
+.features-mini {
+    .feature-icon {
+        transition: transform 0.3s ease;
+    }
+    .col-lg:hover .feature-icon {
+        transform: scale(1.1);
+    }
+}
+
+// Course Cards
+.course-card {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    
+    &:hover {
+        transform: translateY(-10px);
+        box-shadow: 0 15px 30px rgba(0,0,0,0.1) !important;
+    }
+    
+    .card-img-top {
+        height: 200px;
+        object-fit: cover;
+    }
+}
+
+// How it works
+.how-it-works {
+    .step-item {
+        &::after {
+            content: '';
+            position: absolute;
+            top: 35px;
+            right: -50%;
+            width: 100%;
+            height: 2px;
+            background-color: rgba(28, 40, 89, 0.1);
+            z-index: 0;
+            display: none;
+        }
+        
+        @media (min-width: 768px) {
+            &:not(:last-child)::after {
+                display: block;
+            }
+        }
+    }
+    
+    .step-icon {
+        width: 80px; 
+        height: 80px;
+        position: relative;
+        
+        .step-number {
+            width: 30px;
+            height: 30px;
+            top: -5px;
+            right: -5px;
+            border: 3px solid white;
+        }
+    }
+}
+
+// Testimonials
+.testimonials {
+    .owl-prev-custom, .owl-next-custom {
+        z-index: 10;
+        
+        @media (max-width: 991px) {
+            display: none;
+        }
+    }
+}
