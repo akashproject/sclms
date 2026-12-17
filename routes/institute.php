@@ -1,110 +1,88 @@
 <?php
 
 use App\Http\Controllers\Institute\CenterController;
+use App\Http\Controllers\Institute\ChapterController;
 use App\Http\Controllers\Institute\CourseController;
 use App\Http\Controllers\Institute\IndexController;
+use App\Http\Controllers\Institute\ModuleController;
 use App\Http\Controllers\Institute\StudentController;
 use App\Http\Controllers\Institute\TrainerController;
 use Illuminate\Support\Facades\Route;
 
 $domain = env('APP_DOMAIN', 'learnersmall.local');
 
-$registerInstituteRoutes = function (bool $named = true) {
-    if ($named) {
-        Route::get('/', [IndexController::class, 'dashboard'])->name('institute-dashboard');
-        Route::get('/dashboard', [IndexController::class, 'dashboard']);
+$registerInstituteRoutes = function (bool $named = true): void {
+    $route = fn ($method, string $uri, array $action, string $name) => tap(
+        Route::$method($uri, $action),
+        fn ($registered) => $named ? $registered->name($name) : null
+    );
 
-        // Centers
-        Route::get('/centers', [CenterController::class, 'index'])->name('institute-centers');
-        Route::get('/trash-centers', [CenterController::class, 'trash'])->name('institute-trash-centers');
-        Route::get('/add-center', [CenterController::class, 'add'])->name('institute-add-center');
-        Route::get('/get-cities', [CenterController::class, 'getCities'])->name('institute-get-cities');
-        Route::get('/view-center/{uuid}', [CenterController::class, 'show'])->name('institute-view-center');
-        Route::post('/create-center', [CenterController::class, 'create'])->name('institute-create-center');
-        Route::put('/update-center', [CenterController::class, 'update'])->name('institute-update-center');
-        Route::delete('/delete-center', [CenterController::class, 'delete'])->name('institute-delete-center');
-        Route::put('/restore-center', [CenterController::class, 'restore'])->name('institute-restore-center');
-        Route::put('/restore-all-center', [CenterController::class, 'restoreAll'])->name('institute-restore-all-center');
+    $route('get', '/', [IndexController::class, 'dashboard'], 'institute-dashboard');
+    Route::get('/dashboard', [IndexController::class, 'dashboard']);
 
-        // Course
-        Route::get('/courses', [CourseController::class, 'index'])->name('institute-courses');
-        Route::get('/trash-courses', [CourseController::class, 'trash'])->name('institute-trash-courses');
-        Route::get('/add-course', [CourseController::class, 'add'])->name('institute-add-course');
-        Route::get('/view-course/{uuid}', [CourseController::class, 'show'])->name('institute-view-course');
-        Route::post('/create-course', [CourseController::class, 'create'])->name('institute-create-course');
-        Route::put('/update-course', [CourseController::class, 'update'])->name('institute-update-course');
-        Route::delete('/delete-course', [CourseController::class, 'delete'])->name('institute-delete-course');
-        Route::put('/restore-course', [CourseController::class, 'restore'])->name('institute-restore-course');
-        Route::put('/restore-all-course', [CourseController::class, 'restoreAll'])->name('institute-restore-all-course');
+    // Centers
+    $route('get', '/centers', [CenterController::class, 'index'], 'institute-centers');
+    $route('get', '/trash-centers', [CenterController::class, 'trash'], 'institute-trash-centers');
+    $route('get', '/add-center', [CenterController::class, 'add'], 'institute-add-center');
+    $route('get', '/get-cities', [CenterController::class, 'getCities'], 'institute-get-cities');
+    $route('get', '/view-center/{uuid}', [CenterController::class, 'show'], 'institute-view-center');
+    $route('post', '/create-center', [CenterController::class, 'create'], 'institute-create-center');
+    $route('put', '/update-center', [CenterController::class, 'update'], 'institute-update-center');
+    $route('delete', '/delete-center', [CenterController::class, 'delete'], 'institute-delete-center');
+    $route('put', '/restore-center', [CenterController::class, 'restore'], 'institute-restore-center');
+    $route('put', '/restore-all-center', [CenterController::class, 'restoreAll'], 'institute-restore-all-center');
 
-        // Students
-        Route::get('/students', [StudentController::class, 'index'])->name('institute-students');
-        Route::get('/add-student', [StudentController::class, 'add'])->name('institute-add-student');
-        Route::get('/add-students', [StudentController::class, 'add']);
-        Route::post('/create-student', [StudentController::class, 'create'])->name('institute-create-student');
-        Route::put('/update-student', [StudentController::class, 'update'])->name('institute-update-student');
-        Route::delete('/delete-student', [StudentController::class, 'delete'])->name('institute-delete-student');
-        Route::put('/restore-student', [StudentController::class, 'restore'])->name('institute-restore-student');
-        Route::put('/restore-all-student', [StudentController::class, 'restoreAll'])->name('institute-restore-all-student');
+    // Courses & Course Curriculum
+    $route('get', '/courses', [CourseController::class, 'index'], 'institute-courses');
+    $route('get', '/trash-courses', [CourseController::class, 'trash'], 'institute-trash-courses');
+    $route('get', '/add-course', [CourseController::class, 'add'], 'institute-add-course');
+    $route('get', '/view-course/{uuid}', [CourseController::class, 'show'], 'institute-view-course');
+    $route('post', '/create-course', [CourseController::class, 'create'], 'institute-create-course');
+    $route('put', '/update-course', [CourseController::class, 'update'], 'institute-update-course');
+    $route('delete', '/delete-course', [CourseController::class, 'delete'], 'institute-delete-course');
+    $route('put', '/restore-course', [CourseController::class, 'restore'], 'institute-restore-course');
+    $route('put', '/restore-all-course', [CourseController::class, 'restoreAll'], 'institute-restore-all-course');
+    $route('post', '/courses/{uuid}/attach-module', [CourseController::class, 'attachModule'], 'institute-course-attach-module');
+    $route('post', '/courses/{uuid}/create-module', [CourseController::class, 'storeCourseModule'], 'institute-course-create-module');
+    $route('put', '/courses/{uuid}/module-order', [CourseController::class, 'updateModuleOrder'], 'institute-course-module-order');
+    $route('delete', '/courses/{uuid}/detach-module', [CourseController::class, 'detachModule'], 'institute-course-detach-module');
 
-        // Trainers
-        Route::get('/trainers', [TrainerController::class, 'index'])->name('institute-trainers');
-        Route::get('/trash-trainers', [TrainerController::class, 'trash'])->name('institute-trash-trainers');
-        Route::get('/add-trainer', [TrainerController::class, 'add'])->name('institute-add-trainer');
-        Route::get('/view-trainer/{uuid}', [TrainerController::class, 'show'])->name('institute-view-trainer');
-        Route::post('/create-trainer', [TrainerController::class, 'create'])->name('institute-create-trainer');
-        Route::put('/update-trainer', [TrainerController::class, 'update'])->name('institute-update-trainer');
-        Route::delete('/delete-trainer', [TrainerController::class, 'delete'])->name('institute-delete-trainer');
-        Route::put('/restore-trainer', [TrainerController::class, 'restore'])->name('institute-restore-trainer');
-        Route::put('/restore-all-trainer', [TrainerController::class, 'restoreAll'])->name('institute-restore-all-trainer');
-    } else {
-        Route::get('/', [IndexController::class, 'dashboard']);
-        Route::get('/dashboard', [IndexController::class, 'dashboard']);
+    // Modules
+    $route('get', '/modules', [ModuleController::class, 'index'], 'institute-modules');
+    $route('get', '/trash-modules', [ModuleController::class, 'trash'], 'institute-trash-modules');
+    $route('get', '/add-module', [ModuleController::class, 'add'], 'institute-add-module');
+    $route('get', '/view-module/{uuid}', [ModuleController::class, 'show'], 'institute-view-module');
+    $route('post', '/create-module', [ModuleController::class, 'create'], 'institute-create-module');
+    $route('put', '/update-module', [ModuleController::class, 'update'], 'institute-update-module');
+    $route('delete', '/delete-module', [ModuleController::class, 'delete'], 'institute-delete-module');
+    $route('put', '/restore-module', [ModuleController::class, 'restore'], 'institute-restore-module');
+    $route('put', '/restore-all-module', [ModuleController::class, 'restoreAll'], 'institute-restore-all-module');
 
-        // Centers
-        Route::get('/centers', [CenterController::class, 'index']);
-        Route::get('/trash-centers', [CenterController::class, 'trash']);
-        Route::get('/add-center', [CenterController::class, 'add']);
-        Route::get('/get-cities', [CenterController::class, 'getCities']);
-        Route::get('/view-center/{uuid}', [CenterController::class, 'show']);
-        Route::post('/create-center', [CenterController::class, 'create']);
-        Route::put('/update-center', [CenterController::class, 'update']);
-        Route::delete('/delete-center', [CenterController::class, 'delete']);
-        Route::put('/restore-center', [CenterController::class, 'restore']);
-        Route::put('/restore-all-center', [CenterController::class, 'restoreAll']);
+    // Chapters under Modules (ONLY PDF or Video)
+    $route('post', '/modules/{uuid}/chapters', [ChapterController::class, 'create'], 'institute-create-chapter');
+    $route('put', '/chapters/{uuid}', [ChapterController::class, 'update'], 'institute-update-chapter');
+    $route('delete', '/chapters/{uuid}', [ChapterController::class, 'delete'], 'institute-delete-chapter');
 
-        // Course
-        Route::get('/courses', [CourseController::class, 'index']);
-        Route::get('/trash-courses', [CourseController::class, 'trash']);
-        Route::get('/add-course', [CourseController::class, 'add']);
-        Route::get('/view-course/{uuid}', [CourseController::class, 'show']);
-        Route::post('/create-course', [CourseController::class, 'create']);
-        Route::put('/update-course', [CourseController::class, 'update']);
-        Route::delete('/delete-course', [CourseController::class, 'delete']);
-        Route::put('/restore-course', [CourseController::class, 'restore']);
-        Route::put('/restore-all-course', [CourseController::class, 'restoreAll']);
+    // Students
+    $route('get', '/students', [StudentController::class, 'index'], 'institute-students');
+    $route('get', '/add-student', [StudentController::class, 'add'], 'institute-add-student');
+    Route::get('/add-students', [StudentController::class, 'add']);
+    $route('post', '/create-student', [StudentController::class, 'create'], 'institute-create-student');
+    $route('put', '/update-student', [StudentController::class, 'update'], 'institute-update-student');
+    $route('delete', '/delete-student', [StudentController::class, 'delete'], 'institute-delete-student');
+    $route('put', '/restore-student', [StudentController::class, 'restore'], 'institute-restore-student');
+    $route('put', '/restore-all-student', [StudentController::class, 'restoreAll'], 'institute-restore-all-student');
 
-        // Students
-        Route::get('/students', [StudentController::class, 'index']);
-        Route::get('/add-student', [StudentController::class, 'add']);
-        Route::get('/add-students', [StudentController::class, 'add']);
-        Route::post('/create-student', [StudentController::class, 'create']);
-        Route::put('/update-student', [StudentController::class, 'update']);
-        Route::delete('/delete-student', [StudentController::class, 'delete']);
-        Route::put('/restore-student', [StudentController::class, 'restore']);
-        Route::put('/restore-all-student', [StudentController::class, 'restoreAll']);
-
-        // Trainers
-        Route::get('/trainers', [TrainerController::class, 'index']);
-        Route::get('/trash-trainers', [TrainerController::class, 'trash']);
-        Route::get('/add-trainer', [TrainerController::class, 'add']);
-        Route::get('/view-trainer/{uuid}', [TrainerController::class, 'show']);
-        Route::post('/create-trainer', [TrainerController::class, 'create']);
-        Route::put('/update-trainer', [TrainerController::class, 'update']);
-        Route::delete('/delete-trainer', [TrainerController::class, 'delete']);
-        Route::put('/restore-trainer', [TrainerController::class, 'restore']);
-        Route::put('/restore-all-trainer', [TrainerController::class, 'restoreAll']);
-    }
+    // Trainers
+    $route('get', '/trainers', [TrainerController::class, 'index'], 'institute-trainers');
+    $route('get', '/trash-trainers', [TrainerController::class, 'trash'], 'institute-trash-trainers');
+    $route('get', '/add-trainer', [TrainerController::class, 'add'], 'institute-add-trainer');
+    $route('get', '/view-trainer/{uuid}', [TrainerController::class, 'show'], 'institute-view-trainer');
+    $route('post', '/create-trainer', [TrainerController::class, 'create'], 'institute-create-trainer');
+    $route('put', '/update-trainer', [TrainerController::class, 'update'], 'institute-update-trainer');
+    $route('delete', '/delete-trainer', [TrainerController::class, 'delete'], 'institute-delete-trainer');
+    $route('put', '/restore-trainer', [TrainerController::class, 'restore'], 'institute-restore-trainer');
+    $route('put', '/restore-all-trainer', [TrainerController::class, 'restoreAll'], 'institute-restore-all-trainer');
 };
 
 Route::domain('{institute:subdomain}.'.$domain)->group(function () use ($registerInstituteRoutes) {

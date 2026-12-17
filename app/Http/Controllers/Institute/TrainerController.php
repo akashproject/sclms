@@ -9,12 +9,16 @@ use App\Models\Center;
 use App\Models\Institute;
 use App\Models\State;
 use App\Models\Trainer;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Spatie\Permission\Models\Role;
 
 class TrainerController extends Controller
 {
@@ -29,7 +33,7 @@ class TrainerController extends Controller
         $status = $request->input('status');
         $centerFilter = $request->input('center_id');
 
-        $query = Trainer::forInstitute($instituteId)->with('center');
+        $query = Trainer::forInstitute($instituteId)->with(['center', 'user']);
 
         if (! empty($search) && is_string($search)) {
             $query->where(function ($q) use ($search) {
@@ -90,9 +94,18 @@ class TrainerController extends Controller
     {
         $instituteId = $this->requireInstituteId($request);
         $subdomainParam = $this->resolveSubdomain($request);
-        $payload = $this->buildTrainerPayload($request->validated(), $instituteId, $request->file('photo'));
+        $validated = $request->validated();
+        $payload = $this->buildTrainerPayload($validated, $instituteId, $request->file('photo'));
 
-        Trainer::create($payload);
+        DB::transaction(function () use ($validated, $payload, $instituteId): void {
+            $photoPath = isset($payload['photo']) ? (string) $payload['photo'] : null;
+            $user = $this->syncLoginAccount(null, $validated, $instituteId, $photoPath);
+
+            $payload['user_id'] = $user?->id;
+            $payload['login_enabled'] = (bool) ($validated['enable_login'] ?? false);
+
+            Trainer::create($payload);
+        });
 
         return redirect()->route('institute-trainers', ['institute' => $subdomainParam])
             ->with('success', 'Trainer created successfully.');
@@ -106,6 +119,7 @@ class TrainerController extends Controller
         $instituteId = $this->requireInstituteId($request);
         $targetUuid = $uuid ?: (string) $request->route('uuid');
         $trainer = $this->findInstituteTrainer($targetUuid, $instituteId);
+        $trainer->load('user');
 
         $subdomainParam = $this->resolveSubdomain($request);
         $centers = Center::where('institute_id', $instituteId)->orderBy('name')->get(['id', 'name', 'code', 'status']);
@@ -124,9 +138,18 @@ class TrainerController extends Controller
         $validated = $request->validated();
 
         $trainer = $this->findInstituteTrainer((string) $validated['uuid'], $instituteId);
+        $trainer->load('user');
         $payload = $this->buildTrainerPayload($validated, $instituteId, $request->file('photo'), $trainer);
 
-        $trainer->update($payload);
+        DB::transaction(function () use ($trainer, $validated, $payload, $instituteId): void {
+            $photoPath = isset($payload['photo']) ? (string) $payload['photo'] : $trainer->photo;
+            $user = $this->syncLoginAccount($trainer->user, $validated, $instituteId, $photoPath);
+
+            $payload['user_id'] = $user?->id;
+            $payload['login_enabled'] = (bool) ($validated['enable_login'] ?? false);
+
+            $trainer->update($payload);
+        });
 
         return redirect()->route('institute-trainers', ['institute' => $subdomainParam])
             ->with('success', 'Trainer updated successfully.');
@@ -145,7 +168,15 @@ class TrainerController extends Controller
         ]);
 
         $trainer = $this->findInstituteTrainer((string) $request->input('uuid'), $instituteId);
-        $trainer->delete();
+        $trainer->load('user');
+
+        DB::transaction(function () use ($trainer): void {
+            if ($trainer->user !== null) {
+                $trainer->user->update(['status' => '0']);
+            }
+
+            $trainer->delete();
+        });
 
         return redirect()->route('institute-trainers', ['institute' => $subdomainParam])
             ->with('success', 'Trainer deleted successfully.');
@@ -181,7 +212,15 @@ class TrainerController extends Controller
         ]);
 
         $trainer = $this->findInstituteTrainer((string) $request->input('uuid'), $instituteId, true);
-        $trainer->restore();
+        $trainer->load('user');
+
+        DB::transaction(function () use ($trainer): void {
+            $trainer->restore();
+
+            if ($trainer->login_enabled && $trainer->status === 'active' && $trainer->user !== null) {
+                $trainer->user->update(['status' => '1']);
+            }
+        });
 
         return redirect()->route('institute-trash-trainers', ['institute' => $subdomainParam])
             ->with('success', 'Trainer restored successfully.');
@@ -195,9 +234,20 @@ class TrainerController extends Controller
         $instituteId = $this->requireInstituteId($request);
         $subdomainParam = $this->resolveSubdomain($request);
 
-        Trainer::onlyTrashed()
-            ->where('institute_id', $instituteId)
-            ->restore();
+        DB::transaction(function () use ($instituteId): void {
+            $trashed = Trainer::onlyTrashed()
+                ->where('institute_id', $instituteId)
+                ->with('user')
+                ->get();
+
+            foreach ($trashed as $trainer) {
+                $trainer->restore();
+
+                if ($trainer->login_enabled && $trainer->status === 'active' && $trainer->user !== null) {
+                    $trainer->user->update(['status' => '1']);
+                }
+            }
+        });
 
         return redirect()->route('institute-trash-trainers', ['institute' => $subdomainParam])
             ->with('success', 'All trainers restored successfully.');
@@ -213,6 +263,82 @@ class TrainerController extends Controller
         return $query->where('uuid', $uuid)
             ->where('institute_id', $instituteId)
             ->firstOrFail();
+    }
+
+    /**
+     * Create, update, activate, or deactivate the trainer's linked User login account.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function syncLoginAccount(?User $existingUser, array $validated, int $instituteId, ?string $photoPath): ?User
+    {
+        $enableLogin = (bool) ($validated['enable_login'] ?? false);
+
+        if (! $enableLogin) {
+            if ($existingUser !== null) {
+                $existingUser->update(['status' => '0']);
+            }
+
+            return $existingUser;
+        }
+
+        $isActive = $validated['status'] === 'active';
+        $userAttributes = [
+            'name' => (string) $validated['name'],
+            'email' => (string) $validated['email'],
+            'mobile' => (string) $validated['mobile'],
+            'institute_id' => $instituteId,
+            'status' => $isActive ? '1' : '0',
+        ];
+
+        if (! empty($photoPath)) {
+            $userAttributes['featured_image'] = $photoPath;
+        }
+
+        if (! empty($validated['password'])) {
+            $userAttributes['password'] = Hash::make((string) $validated['password']);
+        }
+
+        if ($existingUser !== null) {
+            $existingUser->update($userAttributes);
+            $user = $existingUser;
+        } else {
+            $user = User::create($userAttributes);
+        }
+
+        $this->assignTrainerRole($user, $instituteId);
+
+        return $user;
+    }
+
+    /**
+     * Ensure the global 'trainer' role exists and assign it to the user within the institute team context.
+     */
+    private function assignTrainerRole(User $user, int $instituteId): void
+    {
+        $previousTeamId = function_exists('getPermissionsTeamId') ? getPermissionsTeamId() : null;
+
+        if (function_exists('setPermissionsTeamId')) {
+            setPermissionsTeamId(null);
+        }
+
+        $trainerRole = Role::firstOrCreate([
+            'name' => 'trainer',
+            'guard_name' => 'web',
+            'institute_id' => null,
+        ]);
+
+        if (function_exists('setPermissionsTeamId')) {
+            setPermissionsTeamId($instituteId);
+        }
+
+        if (! $user->hasRole('trainer')) {
+            $user->assignRole($trainerRole);
+        }
+
+        if (function_exists('setPermissionsTeamId')) {
+            setPermissionsTeamId($previousTeamId);
+        }
     }
 
     /**

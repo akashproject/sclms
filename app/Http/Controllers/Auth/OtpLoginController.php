@@ -55,6 +55,21 @@ class OtpLoginController extends Controller
                 ->withInput(['mobile' => $request->mobile]);
         }
 
+        if ((string) $user->status === '0') {
+            $inactiveMsg = 'Your account is currently inactive. Please contact your administrator.';
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $inactiveMsg,
+                ], 403);
+            }
+
+            return redirect()->back()
+                ->withErrors(['mobile' => $inactiveMsg])
+                ->withInput(['mobile' => $request->mobile]);
+        }
+
         // Generate 6-digit numeric OTP code
         $otp = (string) random_int(100000, 999999);
 
@@ -151,6 +166,21 @@ class OtpLoginController extends Controller
 
             return redirect()->back()
                 ->withErrors(['mobile' => $notFoundMsg])
+                ->withInput(['mobile' => $request->mobile]);
+        }
+
+        if ((string) $user->status === '0') {
+            $inactiveMsg = 'Your account is currently inactive. Please contact your administrator.';
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $inactiveMsg,
+                ], 403);
+            }
+
+            return redirect()->back()
+                ->withErrors(['mobile' => $inactiveMsg])
                 ->withInput(['mobile' => $request->mobile]);
         }
 

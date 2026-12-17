@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Institute;
 use App\Models\Trainer;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -24,6 +25,7 @@ class TrainerFactory extends Factory
         return [
             'institute_id' => Institute::factory(),
             'center_id' => null,
+            'login_enabled' => false,
             'code' => strtoupper(fake()->unique()->bothify('TRN-###??')),
             'name' => $name,
             'slug' => Str::slug($name),
@@ -45,6 +47,23 @@ class TrainerFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'status' => 'inactive',
+        ]);
+    }
+
+    /**
+     * Indicate that the trainer has login access enabled.
+     */
+    public function withLogin(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'login_enabled' => true,
+            'user_id' => fn (array $resolved): int => User::factory()->create([
+                'name' => (string) $resolved['name'],
+                'email' => (string) $resolved['email'],
+                'mobile' => (string) $resolved['mobile'],
+                'institute_id' => $resolved['institute_id'],
+                'status' => ($resolved['status'] ?? 'active') === 'active' ? '1' : '0',
+            ])->id,
         ]);
     }
 }

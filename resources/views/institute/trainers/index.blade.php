@@ -249,6 +249,13 @@
                                     @else
                                         <span class="badge bg-label-warning">Inactive</span>
                                     @endif
+                                    @if ($trainer->login_enabled)
+                                        <div>
+                                            <span class="badge bg-label-primary mt-1">
+                                                <i class="bx bx-key me-1"></i>Login Enabled
+                                            </span>
+                                        </div>
+                                    @endif
                                 </td>
                                 <td>
                                     <span class="text-muted">

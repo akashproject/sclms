@@ -150,24 +150,31 @@
             <!-- Search & Filter Bar -->
             <form method="GET" action="{{ url()->current() }}" class="mb-4">
                 <div class="row g-3">
-                    <div class="col-md-6 col-lg-5">
+                    <div class="col-md-4 col-lg-4">
                         <div class="input-group input-group-merge">
                             <span class="input-group-text"><i class="bx bx-search"></i></span>
-                            <input type="text" name="search" class="form-control" placeholder="Search by course title or slug..." value="{{ request('search') }}">
+                            <input type="text" name="search" class="form-control" placeholder="Search by course title, code or slug..." value="{{ request('search') }}">
                         </div>
                     </div>
-                    <div class="col-md-4 col-lg-3">
+                    <div class="col-md-3 col-lg-3">
+                        <select name="course_type" class="form-select" onchange="this.form.submit()">
+                            <option value="">All Structures</option>
+                            <option value="multi_module" {{ request('course_type') === 'multi_module' ? 'selected' : '' }}>Multi-Module Course</option>
+                            <option value="single_module" {{ request('course_type') === 'single_module' ? 'selected' : '' }}>Single-Module Course</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 col-lg-2">
                         <select name="status" class="form-select" onchange="this.form.submit()">
                             <option value="">All Statuses</option>
                             <option value="published" {{ request('status') === 'published' ? 'selected' : '' }}>Published</option>
                             <option value="draft" {{ request('status') === 'draft' ? 'selected' : '' }}>Draft</option>
                         </select>
                     </div>
-                    <div class="col-md-2 col-lg-4 d-flex gap-2">
+                    <div class="col-md-2 col-lg-3 d-flex gap-2">
                         <button type="submit" class="btn btn-primary">
                             <i class="bx bx-filter-alt me-1"></i> Filter
                         </button>
-                        @if (request('search') || request('status'))
+                        @if (request('search') || request('status') || request('course_type'))
                             <a href="{{ url()->current() }}" class="btn btn-outline-secondary">
                                 <i class="bx bx-refresh me-1"></i> Reset
                             </a>
@@ -182,6 +189,7 @@
                     <thead class="table-light">
                         <tr>
                             <th>Course</th>
+                            <th>Structure &amp; Curriculum</th>
                             <th>Code</th>
                             <th>Author</th>
                             <th>Price</th>
@@ -216,6 +224,21 @@
                                             @endif
                                         </div>
                                     </div>
+                                </td>
+                                <td>
+                                    @php
+                                        $chapterTotal = $course->modules->sum('chapters_count');
+                                    @endphp
+                                    <a href="{{ route('institute-view-course', ['institute' => $subdomainParam, 'uuid' => $course->uuid, 'tab' => 'curriculum']) }}" class="text-decoration-none">
+                                        <span class="badge bg-label-{{ $course->isSingleModule() ? 'info' : 'primary' }} d-inline-block mb-1">
+                                            {{ $course->isSingleModule() ? 'Single Module' : 'Multi-Module' }}
+                                        </span>
+                                        <div class="small text-muted">
+                                            {{ $course->modules_count }} {{ Str::plural('Module', $course->modules_count) }}
+                                            &middot;
+                                            {{ $chapterTotal }} {{ Str::plural('Chapter', $chapterTotal) }}
+                                        </div>
+                                    </a>
                                 </td>
                                 <td>
                                     @if ($course->code)
@@ -262,6 +285,9 @@
                                         $deleteRoute = route('institute-delete-course', ['institute' => $subdomainParam]);
                                     @endphp
                                     <div class="d-inline-flex gap-1">
+                                        <a href="{{ route('institute-view-course', ['institute' => $subdomainParam, 'uuid' => $course->uuid, 'tab' => 'curriculum']) }}" class="btn btn-sm btn-outline-info" title="Manage Modules &amp; Chapters">
+                                            <i class="bx bx-layer me-1"></i> Curriculum
+                                        </a>
                                         <a href="{{ $editRoute }}" class="btn btn-sm btn-icon btn-outline-primary" title="Edit Course">
                                             <i class="bx bx-edit-alt"></i>
                                         </a>
@@ -279,7 +305,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="text-center py-5">
+                                <td colspan="8" class="text-center py-5">
                                     <div class="d-flex flex-column align-items-center">
                                         <div class="avatar avatar-xl mb-3">
                                             <span class="avatar-initial rounded-circle bg-label-secondary fs-2">

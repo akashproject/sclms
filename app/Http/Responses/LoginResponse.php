@@ -37,6 +37,10 @@ class LoginResponse implements LoginResponseContract
             if ($user->hasRole('student')) {
                 return redirect()->intended('/student/dashboard');
             }
+
+            if ($user->hasRole('trainer') && $user->institute_id && $user->institute) {
+                return redirect()->intended(route('institute-dashboard', ['institute' => $user->institute->subdomain]));
+            }
         }
 
         // 2. Column-based role checks ($user->role)

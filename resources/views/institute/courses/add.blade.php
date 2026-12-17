@@ -7,7 +7,7 @@
         <div class="card-header d-flex align-items-center justify-content-between">
             <div>
                 <h4 class="fw-bold mb-1"><i class="bx bx-book-add me-2 text-primary"></i>Add New Course</h4>
-                <p class="text-muted mb-0">Fill in the details below to register a new course for {{ $institute->name ?? 'the institute' }}.</p>
+                <p class="text-muted mb-0">Fill in the details below to register a single-module or multi-module course for {{ $institute->name ?? 'the institute' }}.</p>
             </div>
             <a href="{{ route('institute-courses', ['institute' => $subdomainParam]) }}" class="btn btn-outline-secondary">
                 <i class="bx bx-arrow-back me-1"></i> Back to Courses
@@ -54,7 +54,7 @@
                     </div>
 
                     <!-- Course Code -->
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label for="code" class="form-label">Course Code</label>
                         <input type="text" name="code" id="code" class="form-control @error('code') is-invalid @enderror" value="{{ old('code') }}" placeholder="e.g. CRS-101">
                         @error('code')
@@ -62,8 +62,21 @@
                         @enderror
                     </div>
 
-                    <!-- Author Selection (Optional: Institute or Teacher List) -->
-                    <div class="col-md-4">
+                    <!-- Course Structure Type -->
+                    <div class="col-md-3">
+                        <label for="course_type" class="form-label">Course Structure <span class="text-danger">*</span></label>
+                        <select name="course_type" id="course_type" class="form-select @error('course_type') is-invalid @enderror">
+                            <option value="multi_module" {{ old('course_type', 'multi_module') === 'multi_module' ? 'selected' : '' }}>Multi-Module Course</option>
+                            <option value="single_module" {{ old('course_type') === 'single_module' ? 'selected' : '' }}>Single-Module Course</option>
+                        </select>
+                        <small class="text-muted">1 course with many modules, or 1 standalone module</small>
+                        @error('course_type')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <!-- Author Selection -->
+                    <div class="col-md-3">
                         <label for="author" class="form-label">Author <span class="text-muted small">(Optional)</span></label>
                         <select name="author" id="author" class="form-select @error('author') is-invalid @enderror">
                             <option value="">Select Author (Optional)</option>
@@ -84,20 +97,58 @@
                                 </optgroup>
                             @endif
                         </select>
-                        <small class="text-muted">Choose parent institute or a faculty member</small>
                         @error('author')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
 
                     <!-- Price -->
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label for="price" class="form-label">Price</label>
                         <input type="number" step="0.01" min="0" name="price" id="price" class="form-control @error('price') is-invalid @enderror" value="{{ old('price', '0.00') }}" placeholder="0.00">
-                        <small class="text-muted">Set 0 for free courses</small>
                         @error('price')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                    </div>
+
+                    <!-- Single Module Selection -->
+                    <div class="col-12 {{ old('course_type') === 'single_module' ? '' : 'd-none' }}" id="single_module_selector">
+                        <div class="border rounded p-3 bg-light">
+                            <label for="single_module_id" class="form-label fw-semibold">Single Module Assignment</label>
+                            <select name="single_module_id" id="single_module_id" class="form-select @error('single_module_id') is-invalid @enderror">
+                                <option value="">Auto-create a new matching module for this course</option>
+                                @foreach ($modules ?? collect() as $module)
+                                    <option value="{{ $module->id }}" {{ (string) old('single_module_id') === (string) $module->id ? 'selected' : '' }}>
+                                        {{ $module->title }} ({{ $module->chapters_count }} chapters)
+                                    </option>
+                                @endforeach
+                            </select>
+                            <small class="text-muted">Select an existing module or leave blank to automatically create a single module for PDF/Video chapters.</small>
+                            @error('single_module_id')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+
+                    <!-- Multi-Module Selection -->
+                    <div class="col-12 {{ old('course_type', 'multi_module') === 'multi_module' ? '' : 'd-none' }}" id="multi_module_selector">
+                        @if (! empty($modules) && $modules->isNotEmpty())
+                            <div class="border rounded p-3 bg-light">
+                                <label class="form-label fw-semibold d-block mb-2">Attach Existing Modules <span class="text-muted small">(Optional &mdash; you can also add/reorder modules in Curriculum tab after saving)</span></label>
+                                <div class="row g-2">
+                                    @foreach ($modules as $module)
+                                        <div class="col-md-4 col-sm-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="module_ids[]" value="{{ $module->id }}" id="add_mod_{{ $module->id }}" {{ in_array($module->id, (array) old('module_ids', [])) ? 'checked' : '' }}>
+                                                <label class="form-check-label small" for="add_mod_{{ $module->id }}">
+                                                    {{ $module->title }} <span class="text-muted">({{ $module->chapters_count }} ch)</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
                     </div>
 
                     <!-- Status -->
@@ -181,6 +232,12 @@
 
     document.getElementById('slug')?.addEventListener('input', function() {
         this.dataset.manuallyEdited = true;
+    });
+
+    document.getElementById('course_type')?.addEventListener('change', function() {
+        const isSingle = this.value === 'single_module';
+        document.getElementById('single_module_selector')?.classList.toggle('d-none', !isSingle);
+        document.getElementById('multi_module_selector')?.classList.toggle('d-none', isSingle);
     });
 </script>
 @endsection

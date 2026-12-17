@@ -14,16 +14,19 @@ class UpdateTrainerRequest extends TrainerRequest
     public function rules(): array
     {
         $instituteId = $this->resolveInstituteId();
-        $trainerId = Trainer::query()
+        $trainer = Trainer::query()
             ->where('uuid', (string) $this->input('uuid'))
             ->where('institute_id', $instituteId)
-            ->value('id');
+            ->first(['id', 'user_id']);
 
         return array_merge(
             [
                 'uuid' => ['required', 'string', 'exists:trainers,uuid'],
             ],
-            $this->sharedRules($trainerId !== null ? (int) $trainerId : null)
+            $this->sharedRules(
+                $trainer !== null ? (int) $trainer->id : null,
+                $trainer !== null && $trainer->user_id !== null ? (int) $trainer->user_id : null,
+            )
         );
     }
 }

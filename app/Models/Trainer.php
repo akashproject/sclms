@@ -22,6 +22,7 @@ class Trainer extends Model
      */
     protected $attributes = [
         'status' => 'active',
+        'login_enabled' => false,
     ];
 
     /**
@@ -34,6 +35,7 @@ class Trainer extends Model
         'institute_id',
         'center_id',
         'user_id',
+        'login_enabled',
         'code',
         'name',
         'slug',
@@ -123,5 +125,17 @@ class Trainer extends Model
     public function scopeForCenter(Builder $query, int $centerId): Builder
     {
         return $query->where('center_id', $centerId);
+    }
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'login_enabled' => 'boolean',
+        ];
     }
 }

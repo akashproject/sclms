@@ -53,4 +53,24 @@ class Institute extends Model
     {
         return $this->hasMany(Trainer::class);
     }
+
+    /**
+     * Get the courses offered by this institute.
+     *
+     * @return HasMany<Course, $this>
+     */
+    public function courses(): HasMany
+    {
+        return $this->hasMany(Course::class);
+    }
+
+    /**
+     * Get the curriculum modules belonging to this institute.
+     *
+     * @return HasMany<Module, $this>
+     */
+    public function modules(): HasMany
+    {
+        return $this->hasMany(Module::class);
+    }
 }

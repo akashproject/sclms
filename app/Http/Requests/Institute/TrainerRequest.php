@@ -36,15 +36,42 @@ abstract class TrainerRequest extends FormRequest
      *
      * @return array<string, array<int, mixed>>
      */
-    protected function sharedRules(?int $ignoreTrainerId = null): array
+    protected function sharedRules(?int $ignoreTrainerId = null, ?int $linkedUserId = null): array
     {
         $instituteId = $this->resolveInstituteId();
+        $enableLogin = $this->boolean('enable_login');
 
         $codeUniqueRule = Rule::unique('trainers', 'code')
             ->where(fn ($query) => $query->where('institute_id', $instituteId));
 
         if ($ignoreTrainerId !== null) {
             $codeUniqueRule->ignore($ignoreTrainerId);
+        }
+
+        $emailRules = ['email', 'max:150'];
+        $mobileRules = ['string', 'max:20'];
+        $passwordRules = ['string', 'min:8', 'confirmed'];
+
+        if ($enableLogin) {
+            $emailUnique = Rule::unique('users', 'email');
+            $mobileUnique = Rule::unique('users', 'mobile');
+
+            if ($linkedUserId !== null) {
+                $emailUnique->ignore($linkedUserId);
+                $mobileUnique->ignore($linkedUserId);
+            }
+
+            array_unshift($emailRules, 'required');
+            $emailRules[] = $emailUnique;
+
+            array_unshift($mobileRules, 'required');
+            $mobileRules[] = $mobileUnique;
+
+            array_unshift($passwordRules, $linkedUserId === null ? 'required' : 'nullable');
+        } else {
+            array_unshift($emailRules, 'nullable');
+            array_unshift($mobileRules, 'nullable');
+            array_unshift($passwordRules, 'nullable');
         }
 
         return [
@@ -58,8 +85,8 @@ abstract class TrainerRequest extends FormRequest
             'code' => ['nullable', 'string', 'max:50', $codeUniqueRule],
             'name' => ['required', 'string', 'max:150'],
             'slug' => ['nullable', 'string', 'max:180'],
-            'email' => ['nullable', 'email', 'max:150'],
-            'mobile' => ['nullable', 'string', 'max:20'],
+            'email' => $emailRules,
+            'mobile' => $mobileRules,
             'designation' => ['nullable', 'string', 'max:100'],
             'specialization' => ['nullable', 'string', 'max:150'],
             'qualification' => ['nullable', 'string', 'max:150'],
@@ -71,6 +98,8 @@ abstract class TrainerRequest extends FormRequest
             'city' => ['nullable', 'string', 'max:50'],
             'pincode' => ['nullable', 'string', 'max:10'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
+            'enable_login' => ['nullable', 'boolean'],
+            'password' => $passwordRules,
         ];
     }
 
@@ -84,6 +113,10 @@ abstract class TrainerRequest extends FormRequest
         return [
             'center_id.exists' => 'The selected center does not belong to this institute.',
             'code.unique' => 'This trainer code is already assigned within the institute.',
+            'email.required' => 'Email address is required when trainer login is enabled.',
+            'email.unique' => 'This email address is already registered to another user account.',
+            'mobile.required' => 'Mobile number is required when trainer login is enabled.',
+            'mobile.unique' => 'This mobile number is already registered to another user account.',
         ];
     }
 }

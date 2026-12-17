@@ -43,6 +43,12 @@
             <div data-i18n="Courses">Courses</div>
          </a>
       </li>
+      <li class="menu-item {{ request()->routeIs('institute-modules*') || request()->routeIs('institute-add-module') || request()->routeIs('institute-view-module') || request()->routeIs('institute-trash-modules') ? 'active' : '' }}">
+         <a href="{{ route('institute-modules', ['institute' => $subdomainParam]) }}" class="menu-link">
+            <i class="menu-icon tf-icons bx bx-layer"></i>
+            <div data-i18n="Modules">Modules</div>
+         </a>
+      </li>
       <li class="menu-item">
          <a href="{{ route('institute-students', ['institute' => $subdomainParam]) }}" class="menu-link">
             <i class="menu-icon tf-icons bx bx-user"></i>

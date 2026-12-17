@@ -6,6 +6,7 @@ use App\Models\Trainer;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 
@@ -68,6 +69,9 @@ test('authorized roles can view trainers list and add trainer form scoped to ins
         ->get("http://apex.sclms.local{$addPath}")
         ->assertSuccessful()
         ->assertSee('Add New Trainer')
+        ->assertSee('Profile Image')
+        ->assertSee('Account &amp; Password', false)
+        ->assertSee('Enable Login Access')
         ->assertSee('Salt Lake Branch')
         ->assertDontSee('Zenith Foreign Center');
 })->with([
@@ -313,6 +317,8 @@ test('can soft delete, view trash, restore, and restore all trainers, and center
     $this->actingAs($this->instituteAdmin)
         ->get(route('institute-view-center', ['institute' => 'apex', 'uuid' => $this->center->uuid]))
         ->assertSuccessful()
+        ->assertSee('center-details-pane')
+        ->assertSee('center-trainers-pane')
         ->assertSee('Assigned Trainers (2)')
         ->assertSee('Trash Trainer One')
         ->assertSee('Trash Trainer Two');
@@ -347,4 +353,176 @@ test('can soft delete, view trash, restore, and restore all trainers, and center
 
     $this->assertNotSoftDeleted('trainers', ['id' => $trainer1->id]);
     $this->assertNotSoftDeleted('trainers', ['id' => $trainer2->id]);
+});
+
+test('trainer with login enabled creates linked user account, renders student-like edit view, and can log in via otp', function () {
+    Storage::fake('public');
+
+    // Validation requires email, mobile, and confirmed password when enable_login is checked
+    $invalidResponse = $this->actingAs($this->instituteAdmin)
+        ->post('http://apex.sclms.local/create-trainer', [
+            'center_id' => $this->center->id,
+            'name' => 'Missing Credentials',
+            'status' => 'active',
+            'enable_login' => '1',
+        ]);
+
+    $invalidResponse->assertSessionHasErrors(['email', 'mobile', 'password']);
+
+    $photo = UploadedFile::fake()->image('login_trainer.jpg');
+
+    $createResponse = $this->actingAs($this->instituteAdmin)
+        ->post('http://apex.sclms.local/create-trainer', [
+            'center_id' => $this->center->id,
+            'code' => 'TRN-LOGIN-1',
+            'name' => 'Sourav Chatterjee',
+            'email' => 'sourav.trainer@apex.edu',
+            'mobile' => '9876500112',
+            'specialization' => 'Full Stack PHP',
+            'status' => 'active',
+            'photo' => $photo,
+            'enable_login' => '1',
+            'password' => 'SecretPass123!',
+            'password_confirmation' => 'SecretPass123!',
+        ]);
+
+    $createResponse->assertRedirect(route('institute-trainers', ['institute' => 'apex']));
+
+    $trainer = Trainer::where('code', 'TRN-LOGIN-1')->with('user')->first();
+    expect($trainer)->not->toBeNull()
+        ->and($trainer->login_enabled)->toBeTrue()
+        ->and($trainer->user)->not->toBeNull()
+        ->and($trainer->user->institute_id)->toBe($this->institute->id)
+        ->and($trainer->user->email)->toBe('sourav.trainer@apex.edu')
+        ->and($trainer->user->mobile)->toBe('9876500112')
+        ->and($trainer->user->status)->toBe('1')
+        ->and($trainer->user->featured_image)->toBe($trainer->photo)
+        ->and(Hash::check('SecretPass123!', $trainer->user->password))->toBeTrue();
+
+    setPermissionsTeamId($this->institute->id);
+    expect($trainer->user->hasRole('trainer'))->toBeTrue();
+    setPermissionsTeamId(null);
+
+    // Index page displays Login Enabled badge
+    $this->actingAs($this->instituteAdmin)
+        ->get('http://apex.sclms.local/trainers')
+        ->assertSuccessful()
+        ->assertSee('Login Enabled');
+
+    // Edit page displays Student-like sidebar sections
+    $this->actingAs($this->instituteAdmin)
+        ->get("http://apex.sclms.local/view-trainer/{$trainer->uuid}")
+        ->assertSuccessful()
+        ->assertSee('Profile Image')
+        ->assertSee('Account &amp; Password', false)
+        ->assertSee('Enable Login Access')
+        ->assertSee('Leave blank to keep the existing password.');
+
+    // Trainer logs in using 10-digit mobile OTP as a guest
+    auth()->logout();
+    $this->post(route('login.otp.send'), ['mobile' => '9876500112'])
+        ->assertSessionHas('otp_code');
+
+    $otp = session('otp_code');
+
+    $verifyResponse = $this->post(route('login.otp.verify'), [
+        'mobile' => '9876500112',
+        'otp' => $otp,
+    ]);
+
+    $this->assertAuthenticatedAs($trainer->user);
+    $verifyResponse->assertRedirect(route('institute-dashboard', ['institute' => 'apex']));
+});
+
+test('updating trainer keeps existing password when omitted and disabling login blocks otp sign in', function () {
+    $trainer = Trainer::factory()->withLogin()->create([
+        'institute_id' => $this->institute->id,
+        'center_id' => $this->center->id,
+        'name' => 'Login Toggle Trainer',
+        'email' => 'toggle.trainer@apex.edu',
+        'mobile' => '9876500999',
+        'status' => 'active',
+    ]);
+
+    $originalHash = $trainer->user->password;
+
+    // Update profile while keeping login enabled and leaving password blank
+    $this->actingAs($this->instituteAdmin)
+        ->put('http://apex.sclms.local/update-trainer', [
+            'uuid' => $trainer->uuid,
+            'center_id' => $this->center->id,
+            'name' => 'Login Toggle Updated',
+            'email' => 'toggle.trainer@apex.edu',
+            'mobile' => '9876500999',
+            'status' => 'active',
+            'enable_login' => '1',
+            'password' => '',
+            'password_confirmation' => '',
+        ])
+        ->assertRedirect(route('institute-trainers', ['institute' => 'apex']));
+
+    $trainer->refresh();
+    expect($trainer->user->name)->toBe('Login Toggle Updated')
+        ->and($trainer->user->password)->toBe($originalHash)
+        ->and($trainer->user->status)->toBe('1');
+
+    // Turn off login access
+    $this->actingAs($this->instituteAdmin)
+        ->put('http://apex.sclms.local/update-trainer', [
+            'uuid' => $trainer->uuid,
+            'center_id' => $this->center->id,
+            'name' => 'Login Toggle Updated',
+            'email' => 'toggle.trainer@apex.edu',
+            'mobile' => '9876500999',
+            'status' => 'active',
+            'enable_login' => '0',
+        ])
+        ->assertRedirect(route('institute-trainers', ['institute' => 'apex']));
+
+    $trainer->refresh();
+    expect($trainer->login_enabled)->toBeFalse()
+        ->and($trainer->user->status)->toBe('0');
+
+    // Disabled trainer cannot request OTP login
+    auth()->logout();
+    $this->post(route('login.otp.send'), ['mobile' => '9876500999'])
+        ->assertSessionHasErrors('mobile');
+
+    // Re-enabling login restores active user status cleanly without unique constraint conflicts
+    $this->actingAs($this->instituteAdmin)
+        ->put('http://apex.sclms.local/update-trainer', [
+            'uuid' => $trainer->uuid,
+            'center_id' => $this->center->id,
+            'name' => 'Login Toggle Restored',
+            'email' => 'toggle.trainer@apex.edu',
+            'mobile' => '9876500999',
+            'status' => 'active',
+            'enable_login' => '1',
+        ])
+        ->assertRedirect(route('institute-trainers', ['institute' => 'apex']));
+
+    $trainer->refresh();
+    expect($trainer->login_enabled)->toBeTrue()
+        ->and($trainer->user->status)->toBe('1');
+});
+
+test('soft deleting and restoring login-enabled trainer toggles linked user login status', function () {
+    $trainer = Trainer::factory()->withLogin()->create([
+        'institute_id' => $this->institute->id,
+        'center_id' => $this->center->id,
+        'mobile' => '9876500777',
+        'status' => 'active',
+    ]);
+
+    $this->actingAs($this->instituteAdmin)
+        ->delete('http://apex.sclms.local/delete-trainer', ['uuid' => $trainer->uuid])
+        ->assertRedirect(route('institute-trainers', ['institute' => 'apex']));
+
+    expect($trainer->user->fresh()->status)->toBe('0');
+
+    $this->actingAs($this->instituteAdmin)
+        ->put('http://apex.sclms.local/restore-trainer', ['uuid' => $trainer->uuid])
+        ->assertRedirect(route('institute-trash-trainers', ['institute' => 'apex']));
+
+    expect($trainer->user->fresh()->status)->toBe('1');
 });
