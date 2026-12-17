@@ -7,18 +7,24 @@ use App\Http\Controllers\Institute\IndexController;
 use App\Http\Controllers\Institute\ModuleController;
 use App\Http\Controllers\Institute\StudentController;
 use App\Http\Controllers\Institute\TrainerController;
+use App\Http\Controllers\ProfileController;
+use App\Models\Institute;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 $domain = env('APP_DOMAIN', 'learnersmall.local');
 
-$registerInstituteRoutes = function (bool $named = true): void {
+$registerInstituteRoutes = function (bool $named = true, bool $includeRoot = false): void {
     $route = fn ($method, string $uri, array $action, string $name) => tap(
         Route::$method($uri, $action),
         fn ($registered) => $named ? $registered->name($name) : null
     );
 
-    $route('get', '/', [IndexController::class, 'dashboard'], 'institute-dashboard');
-    Route::get('/dashboard', [IndexController::class, 'dashboard']);
+    if ($includeRoot) {
+        $route('get', '/', [IndexController::class, 'dashboard'], 'institute-dashboard');
+        Route::get('/dashboard', [IndexController::class, 'dashboard']);
+    }
 
     // Centers
     $route('get', '/centers', [CenterController::class, 'index'], 'institute-centers');
@@ -65,8 +71,9 @@ $registerInstituteRoutes = function (bool $named = true): void {
 
     // Students
     $route('get', '/students', [StudentController::class, 'index'], 'institute-students');
+    $route('get', '/trash-students', [StudentController::class, 'trash'], 'institute-trash-students');
     $route('get', '/add-student', [StudentController::class, 'add'], 'institute-add-student');
-    Route::get('/add-students', [StudentController::class, 'add']);
+    $route('get', '/view-student/{uuid}', [StudentController::class, 'show'], 'institute-view-student');
     $route('post', '/create-student', [StudentController::class, 'create'], 'institute-create-student');
     $route('put', '/update-student', [StudentController::class, 'update'], 'institute-update-student');
     $route('delete', '/delete-student', [StudentController::class, 'delete'], 'institute-delete-student');
@@ -86,12 +93,26 @@ $registerInstituteRoutes = function (bool $named = true): void {
 };
 
 Route::domain('{institute:subdomain}.'.$domain)->group(function () use ($registerInstituteRoutes) {
+    Route::group(['middleware' => ['auth']], function () {
+        Route::get('/', [IndexController::class, 'portal'])->name('institute-dashboard');
+        Route::get('/dashboard', [IndexController::class, 'portal']);
+        Route::get('/profile', [ProfileController::class, 'index'])->name('institute-profile');
+        Route::put('/profile', [ProfileController::class, 'update'])->name('institute-profile.update');
+        Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('institute-profile.password');
+    });
+
+    Route::group(['middleware' => ['auth', 'student']], function () {
+        Route::get('/student', function (Request $request, Institute $institute): RedirectResponse {
+            return redirect()->route('institute-dashboard', ['institute' => $institute->subdomain]);
+        })->name('student-dashboard');
+    });
+
     Route::group(['middleware' => ['auth', 'institute-admin']], function () use ($registerInstituteRoutes) {
-        $registerInstituteRoutes(true);
+        $registerInstituteRoutes(true, false);
 
         // Also allow with 'institute' prefix on subdomain (e.g. http://icaeduskillls.sclms.local/institute/add-course)
         Route::prefix('institute')->group(function () use ($registerInstituteRoutes) {
-            $registerInstituteRoutes(false);
+            $registerInstituteRoutes(false, true);
         });
     });
 });

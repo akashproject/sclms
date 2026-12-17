@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Http\Request;
 
 class Institute extends Model
 {
@@ -72,5 +73,43 @@ class Institute extends Model
     public function modules(): HasMany
     {
         return $this->hasMany(Module::class);
+    }
+
+    /**
+     * Extract the tenant subdomain slug from the request host, ignoring www and root hosts.
+     */
+    public static function extractHostSubdomain(Request $request): ?string
+    {
+        $host = $request->getHost();
+        $configuredDomain = config('app.domain');
+        $appUrlHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+        $baseDomain = is_string($configuredDomain) && $configuredDomain !== ''
+            ? $configuredDomain
+            : (is_string($appUrlHost) && $appUrlHost !== '' ? $appUrlHost : null);
+
+        if ($baseDomain !== null) {
+            if ($host === $baseDomain || $host === 'www.'.$baseDomain) {
+                return null;
+            }
+
+            if (str_ends_with($host, '.'.$baseDomain)) {
+                $subdomain = substr($host, 0, -strlen('.'.$baseDomain));
+                if ($subdomain !== '' && $subdomain !== 'www') {
+                    return $subdomain;
+                }
+            }
+        }
+
+        if (! filter_var($host, FILTER_VALIDATE_IP)) {
+            $parts = explode('.', $host);
+            if (count($parts) === 2 && end($parts) === 'localhost' && $parts[0] !== 'www') {
+                return $parts[0];
+            }
+            if (count($parts) >= 3 && $parts[0] !== 'www') {
+                return $parts[0];
+            }
+        }
+
+        return null;
     }
 }

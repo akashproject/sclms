@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             PermissonSeeder::class,
             TimezoneSeeder::class,
             IndiaStateCitySeeder::class,
+            MenuSeeder::class,
         ]);
 
         // Temporarily clear team ID so we can create global roles

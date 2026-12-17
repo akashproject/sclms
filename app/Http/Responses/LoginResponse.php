@@ -3,6 +3,7 @@
 namespace App\Http\Responses;
 
 use App\Models\Institute;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
@@ -14,53 +15,41 @@ class LoginResponse implements LoginResponseContract
      * Create an HTTP response that represents the object.
      *
      * @param  Request  $request
-     * @return Response
      */
-    public function toResponse($request)
+    public function toResponse($request): Response
     {
         $user = Auth::user();
 
-        // 1. Spatie Permission role checks (or custom hasRole method)
-        if (method_exists($user, 'hasRole')) {
-            if ($user->hasRole(['superadmin', 'super-admin'])) {
-                return redirect()->intended('/dashboard');
-            }
-
-            if ($user->hasRole(['institute', 'institute-admin'])) {
-                return redirect()->intended('/superadmin/dashboard');
-            }
-
-            if ($user->hasRole('teacher')) {
-                return redirect()->intended('/teacher/dashboard');
-            }
-
-            if ($user->hasRole('student')) {
-                return redirect()->intended('/student/dashboard');
-            }
-
-            if ($user->hasRole('trainer') && $user->institute_id && $user->institute) {
-                return redirect()->intended(route('institute-dashboard', ['institute' => $user->institute->subdomain]));
-            }
+        if (! $user instanceof User) {
+            return redirect()->intended('/dashboard');
         }
 
-        // 2. Column-based role checks ($user->role)
-        switch ($user->role ?? null) {
-            case 'superadmin':
-            case 'super-admin':
-            case 'institute':
-                return redirect()->intended('/institutes/'.$user->institute->subdomain);
-            case 'teacher':
-                return redirect()->intended('/teacher/dashboard');
-            case 'student':
-                return redirect()->intended('/student/dashboard');
+        if ($user->isSuperAdminOrAdmin()) {
+            return redirect()->intended(route('admin-dashboard'));
         }
 
-        // Default fallback redirect if institute_id exists or role is undefined
-        if ($user->institute_id) {
-            $institute = Institute::find($user->institute_id);
-            if ($institute && isset($institute->subdomain)) {
-                return redirect()->intended('/institutes/'.$institute->subdomain);
+        $institute = $user->institute_id ? ($user->institute ?? Institute::find($user->institute_id)) : null;
+
+        if ($user->isStudent() && ! $user->isInstituteAdmin()) {
+            if ($institute instanceof Institute && ! empty($institute->subdomain)) {
+                return redirect()->intended(route('institute-dashboard', ['institute' => $institute->subdomain]));
             }
+
+            return redirect()->intended('/dashboard');
+        }
+
+        if ($user->hasRole('teacher')) {
+            return redirect()->intended('/teacher/dashboard');
+        }
+
+        if ($user->hasRole('trainer') && $institute instanceof Institute && ! empty($institute->subdomain)) {
+            return redirect()->intended(route('institute-dashboard', ['institute' => $institute->subdomain]));
+        }
+
+        if ($user->hasRole(['institute', 'institute-admin']) || $institute instanceof Institute) {
+            $subdomain = $institute instanceof Institute && ! empty($institute->subdomain) ? $institute->subdomain : 'default';
+
+            return redirect()->intended(route('institute-dashboard', ['institute' => $subdomain]));
         }
 
         return redirect()->intended('/dashboard');

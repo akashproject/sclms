@@ -2,7 +2,10 @@
 
 use App\Http\Controllers\Administrator\IndexController;
 use App\Http\Controllers\Administrator\InstituteController;
+use App\Http\Controllers\Administrator\MenuController;
 use App\Http\Controllers\Administrator\PageController;
+use App\Http\Controllers\Administrator\PermissionController;
+use App\Http\Controllers\Administrator\RoleController;
 use App\Http\Controllers\Administrator\SettingController;
 use App\Http\Controllers\Administrator\UserController;
 use Illuminate\Support\Facades\Route;
@@ -41,24 +44,28 @@ Route::group(['prefix' => 'administrator'], function () {
         // Settings
         Route::get('/settings', [SettingController::class, 'show'])->name('admin-settings');
         Route::post('/save-settings', [SettingController::class, 'save'])->name('admin-save-settings');
-        
+
         // Menus
-        Route::get('/menus', fn () => '')->name('admin-menus');
-        Route::get('/add-menu', fn () => '')->name('admin-add-menu');
-        Route::post('/create-menu', fn () => '')->name('admin-create-menu');
-        Route::get('/view-menu/{id}', fn () => '')->name('admin-view-menu');
-        Route::put('/update-menu', fn () => '')->name('admin-update-menu');
-        Route::delete('/delete-menu', fn () => '')->name('admin-delete-menu');
-        Route::get('/menu-builder/{id}', fn () => '')->name('admin-menu-builder');
+        Route::get('/menus', [MenuController::class, 'index'])->name('admin-menus');
+        Route::get('/add-menu', [MenuController::class, 'add'])->name('admin-add-menu');
+        Route::post('/create-menu', [MenuController::class, 'create'])->name('admin-create-menu');
+        Route::get('/view-menu/{id}', [MenuController::class, 'show'])->name('admin-view-menu');
+        Route::put('/update-menu', [MenuController::class, 'update'])->name('admin-update-menu');
+        Route::delete('/delete-menu', [MenuController::class, 'delete'])->name('admin-delete-menu');
+        Route::get('/menu-builder/{id}', [MenuController::class, 'builder'])->name('admin-menu-builder');
+        Route::post('/create-menu-item', [MenuController::class, 'createItem'])->name('admin-create-menu-item');
+        Route::put('/update-menu-item', [MenuController::class, 'updateItem'])->name('admin-update-menu-item');
+        Route::delete('/delete-menu-item', [MenuController::class, 'deleteItem'])->name('admin-delete-menu-item');
+        Route::post('/order-menu-item', [MenuController::class, 'orderItems'])->name('admin-order-menu-item');
 
-       //Roles & Permissions
-        Route::get('/roles', [App\Http\Controllers\Administrator\RoleController::class, 'index'])->name('admin-roles');
-        Route::post('/create-role', [App\Http\Controllers\Administrator\RoleController::class, 'create'])->name('admin-create-role');
-        Route::post('/create-user', [App\Http\Controllers\Administrator\RoleController::class, 'createUser'])->name('admin-create-user');
-        Route::post('/assign-user-role', [App\Http\Controllers\Administrator\RoleController::class, 'assignRole'])->name('admin-assign-user-role');
-        Route::post('/update-role/{id}', [App\Http\Controllers\Administrator\RoleController::class, 'update'])->name('admin-update-role');
+        // Roles & Permissions
+        Route::get('/roles', [RoleController::class, 'index'])->name('admin-roles');
+        Route::post('/create-role', [RoleController::class, 'create'])->name('admin-create-role');
+        Route::post('/create-user', [RoleController::class, 'createUser'])->name('admin-create-user');
+        Route::post('/assign-user-role', [RoleController::class, 'assignRole'])->name('admin-assign-user-role');
+        Route::post('/update-role/{id}', [RoleController::class, 'update'])->name('admin-update-role');
 
-        Route::get('/permissions', [App\Http\Controllers\Administrator\PermissionController::class, 'index'])->name('admin-permissions');
-        Route::post('/create-permission', [App\Http\Controllers\Administrator\PermissionController::class, 'create'])->name('admin-create-permission');
+        Route::get('/permissions', [PermissionController::class, 'index'])->name('admin-permissions');
+        Route::post('/create-permission', [PermissionController::class, 'create'])->name('admin-create-permission');
     });
 });

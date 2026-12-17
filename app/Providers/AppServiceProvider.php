@@ -48,7 +48,7 @@ class AppServiceProvider extends ServiceProvider
             $this->configureGlobalInstitute($request);
         });
 
-        $this->app['router']->matched(function (RouteMatched $event) {
+        $this->app->make('router')->matched(function (RouteMatched $event) {
             $this->configureGlobalInstitute($event->request);
         });
 
@@ -86,7 +86,7 @@ class AppServiceProvider extends ServiceProvider
             /** @var Request $this */
             return $this->attributes->get('institute_id')
                 ?? (app()->bound('institute_id') ? app('institute_id') : null)
-                ?? $this->user()?->institute_id
+                ?? $this->user()->institute_id
                 ?? config('app.institute_id');
         });
 
@@ -94,7 +94,7 @@ class AppServiceProvider extends ServiceProvider
             /** @var Request $this */
             return $this->attributes->get('institute')
                 ?? (app()->bound('current_institute') ? app('current_institute') : null)
-                ?? $this->user()?->institute
+                ?? $this->user()->institute
                 ?? config('institute.current');
         });
     }
@@ -164,29 +164,12 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function extractSubdomain(Request $request): ?string
     {
-        $host = $request->getHost();
-        $baseDomain = env('APP_DOMAIN') ?: parse_url(config('app.url'), PHP_URL_HOST);
-
-        // 1. Direct match with configured base domain (e.g. "apex.sclms.local" with baseDomain "sclms.local")
-        if (! empty($baseDomain) && str_ends_with($host, '.'.$baseDomain)) {
-            $subdomain = substr($host, 0, -strlen('.'.$baseDomain));
-            if (! empty($subdomain) && $subdomain !== 'www') {
-                return $subdomain;
-            }
+        $hostSubdomain = Institute::extractHostSubdomain($request);
+        if ($hostSubdomain !== null) {
+            return $hostSubdomain;
         }
 
-        // 2. Generic host parsing (e.g. "apex.localhost" or "apex.example.com")
-        if (! filter_var($host, FILTER_VALIDATE_IP)) {
-            $parts = explode('.', $host);
-            if (count($parts) === 2 && end($parts) === 'localhost' && $parts[0] !== 'www') {
-                return $parts[0];
-            }
-            if (count($parts) >= 3 && $parts[0] !== 'www') {
-                return $parts[0];
-            }
-        }
-
-        // 3. Route parameter match (e.g. {institute:subdomain})
+        // Fallback route parameter match (e.g. {institute:subdomain})
         $route = $request->route();
         if ($route) {
             $instituteParam = $route->parameter('institute') ?? $route->parameter('subdomain');
@@ -198,7 +181,7 @@ class AppServiceProvider extends ServiceProvider
             }
         }
 
-        // 4. Fallback path match (e.g. /institutes/{subdomain}/*)
+        // Fallback path match (e.g. /institutes/{subdomain}/*)
         if (preg_match('#^institutes/([^/]+)#', $request->path(), $matches)) {
             if ($matches[1] !== 'www') {
                 return $matches[1];

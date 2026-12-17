@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\OtpLoginController;
 use App\Http\Controllers\IndexController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +25,12 @@ Route::middleware(['web'])->group(function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/my-profile', [ProfileController::class, 'index'])->name('my-profile');
+    Route::put('/my-profile', [ProfileController::class, 'update'])->name('my-profile.update');
+    Route::put('/my-profile/password', [ProfileController::class, 'updatePassword'])->name('my-profile.password');
 });
 
 require __DIR__.'/supeadmin.php';

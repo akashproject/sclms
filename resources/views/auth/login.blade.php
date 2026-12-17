@@ -15,7 +15,7 @@
                             <div class="z-1">
                                 <div class="banner-badge mb-4">
                                     <i class="fa-solid fa-graduation-cap text-teal"></i>
-                                    <span>Learnersmall Portal</span>
+                                    <span>{{ ($currentInstitute ?? null) ? $currentInstitute->name : 'Learnersmall Portal' }}</span>
                                 </div>
                                 <h2 class="fw-bold text-white mb-3 leading-tight fs-2">
                                     Master Accounts, Finance & Taxation

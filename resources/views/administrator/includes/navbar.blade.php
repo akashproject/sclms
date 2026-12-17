@@ -21,6 +21,28 @@
         </div>
         <!-- /Search -->
 
+        @php
+            $navUser = $loggedInUser ?? auth()->user();
+            $navAvatar = ! empty($navUser?->featured_image)
+                ? asset($navUser->featured_image)
+                : url('assets/administrator/img/avatars/1.png');
+            $navRole = $navUser ? implode(', ', $navUser->assignedRoleLabels()) : 'User';
+            $dynamicAdminNavbarItems = app(\App\Services\MenuService::class)->getDashboardNavbarItems(
+                $navUser,
+                \App\Models\Menu::SCOPE_GLOBAL
+            );
+            $myProfileUrl = route('my-profile');
+        @endphp
+
+        @if ($dynamicAdminNavbarItems->isNotEmpty())
+            <ul class="navbar-nav flex-row align-items-center ms-3 d-none d-md-flex gap-2">
+                @include('components.menus.header_items', [
+                    'items' => $dynamicAdminNavbarItems,
+                    'subdomainParam' => null,
+                ])
+            </ul>
+        @endif
+
         <ul class="navbar-nav flex-row align-items-center ms-auto">
         <!-- Place this tag where you want the button to render. -->
         <li class="nav-item lh-1 me-3">
@@ -39,21 +61,21 @@
         <li class="nav-item navbar-dropdown dropdown-user dropdown">
             <a class="nav-link dropdown-toggle hide-arrow" href="javascript:void(0);" data-bs-toggle="dropdown">
             <div class="avatar avatar-online">
-                <img src="{{ url('assets/administrator/img/avatars/1.png') }}" alt class="w-px-40 h-auto rounded-circle" />
+                <img src="{{ $navAvatar }}" alt="{{ $navUser?->name }}" class="w-px-40 h-px-40 rounded-circle object-fit-cover" />
             </div>
             </a>
             <ul class="dropdown-menu dropdown-menu-end">
             <li>
-                <a class="dropdown-item" href="#">
+                <a class="dropdown-item" href="{{ $myProfileUrl }}">
                 <div class="d-flex">
                     <div class="flex-shrink-0 me-3">
                     <div class="avatar avatar-online">
-                        <img src="{{ url('assets/administrator/img/avatars/1.png') }}" alt class="w-px-40 h-auto rounded-circle" />
+                        <img src="{{ $navAvatar }}" alt="{{ $navUser?->name }}" class="w-px-40 h-px-40 rounded-circle object-fit-cover" />
                     </div>
                     </div>
                     <div class="flex-grow-1">
-                    <span class="fw-semibold d-block">{{ $loggedInUser->name }}</span>
-                    <small class="text-muted">Admin</small>
+                    <span class="fw-semibold d-block">{{ $navUser?->name }}</span>
+                    <small class="text-muted text-capitalize">{{ str_replace('-', ' ', $navRole) }}</small>
                     </div>
                 </div>
                 </a>
@@ -62,13 +84,13 @@
                 <div class="dropdown-divider"></div>
             </li>
             <li>
-                <a class="dropdown-item" href="#">
+                <a class="dropdown-item" href="{{ $myProfileUrl }}">
                 <i class="bx bx-user me-2"></i>
                 <span class="align-middle">My Profile</span>
                 </a>
             </li>
             <li>
-                <a class="dropdown-item" href="#">
+                <a class="dropdown-item" href="{{ route('admin-settings') }}">
                 <i class="bx bx-cog me-2"></i>
                 <span class="align-middle">Settings</span>
                 </a>
