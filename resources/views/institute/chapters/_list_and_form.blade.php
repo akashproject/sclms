@@ -17,18 +17,32 @@
         </thead>
         <tbody>
             @forelse ($module->chapters as $chapter)
+                @php
+                    $thumbUrl = $chapter->thumbnailUrl();
+                @endphp
                 <tr>
                     <td>
                         <span class="badge bg-label-secondary">#{{ $chapter->order }}</span>
                     </td>
                     <td>
-                        <div class="fw-semibold text-heading">{{ $chapter->title }}</div>
-                        @if (! empty($chapter->description))
-                            <small class="text-muted">{{ Str::limit($chapter->description, 60) }}</small>
-                        @endif
-                        @if ($chapter->is_preview)
-                            <div><span class="badge bg-label-success mt-1">Free Preview</span></div>
-                        @endif
+                        <div class="d-flex align-items-center gap-3">
+                            @if ($thumbUrl !== null)
+                                <img src="{{ $thumbUrl }}" alt="{{ $chapter->title }}" class="rounded border flex-shrink-0" style="width: 56px; height: 40px; object-fit: cover;">
+                            @else
+                                <div class="rounded border bg-light d-flex align-items-center justify-content-center flex-shrink-0 text-muted" style="width: 56px; height: 40px;">
+                                    <i class="bx {{ $chapter->isPdf() ? 'bxs-file-pdf text-danger' : 'bx-video text-info' }}"></i>
+                                </div>
+                            @endif
+                            <div>
+                                <div class="fw-semibold text-heading">{{ $chapter->title }}</div>
+                                @if (! empty($chapter->description))
+                                    <small class="text-muted d-block text-wrap" style="max-width: 340px;">{{ Str::limit(trim(html_entity_decode(strip_tags($chapter->description))), 80) }}</small>
+                                @endif
+                                @if ($chapter->is_preview)
+                                    <div><span class="badge bg-label-success mt-1">Free Preview</span></div>
+                                @endif
+                            </div>
+                        </div>
                     </td>
                     <td>
                         @if ($chapter->isPdf())
@@ -138,11 +152,33 @@
                                     <label class="form-label small fw-semibold">Or Upload Video</label>
                                     <input type="file" name="content_file" class="form-control form-control-sm" accept="video/mp4,video/webm,video/ogg,video/quicktime" {{ $chapter->isVideo() ? '' : 'disabled' }}>
                                 </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small fw-semibold">Description</label>
-                                    <input type="text" name="description" class="form-control form-control-sm" value="{{ $chapter->description }}" placeholder="Optional summary...">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold">Thumbnail Image</label>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <img
+                                            src="{{ $thumbUrl ?? '' }}"
+                                            alt="{{ $chapter->title }}"
+                                            id="thumb-preview-{{ $chapter->uuid }}"
+                                            class="rounded border {{ $thumbUrl === null ? 'd-none' : '' }}"
+                                            style="width: 48px; height: 34px; object-fit: cover;"
+                                        >
+                                        <input
+                                            type="file"
+                                            name="thumbnail_image"
+                                            class="form-control form-control-sm chapter-thumbnail-input"
+                                            data-preview-target="thumb-preview-{{ $chapter->uuid }}"
+                                            accept="image/*"
+                                        >
+                                    </div>
                                 </div>
-                                <div class="col-md-2 d-flex align-items-end">
+                            </div>
+
+                            <div class="row g-2 mt-2 align-items-end">
+                                <div class="col-md-10">
+                                    <label for="chapter-edit-description-{{ $chapter->uuid }}" class="form-label small fw-semibold">Description <span class="text-muted">(Rich Text Editor)</span></label>
+                                    <textarea id="chapter-edit-description-{{ $chapter->uuid }}" name="description" rows="4" class="form-control form-control-sm editor" placeholder="Enter chapter description...">{{ $chapter->description }}</textarea>
+                                </div>
+                                <div class="col-md-2">
                                     <button type="submit" class="btn btn-sm btn-primary w-100">Update Chapter</button>
                                 </div>
                             </div>
@@ -190,7 +226,7 @@
         </div>
 
         <div class="row g-3 mt-1" id="add-fields-{{ $module->uuid }}">
-            <div class="col-md-5 chapter-pdf-group d-none">
+            <div class="col-md-6 chapter-pdf-group d-none">
                 <label class="form-label small fw-semibold">PDF File <span class="text-danger">*</span></label>
                 <input type="file" name="content_file" class="form-control form-control-sm" accept="application/pdf,.pdf" disabled>
                 <small class="text-muted">Upload a PDF document (max 20MB).</small>
@@ -199,22 +235,45 @@
                 <label class="form-label small fw-semibold">Video URL</label>
                 <input type="url" name="video_url" class="form-control form-control-sm" placeholder="https://example.com/lesson.mp4">
             </div>
-            <div class="col-md-2 chapter-video-group">
+            <div class="col-md-3 chapter-video-group">
                 <label class="form-label small fw-semibold">Or Upload Video</label>
                 <input type="file" name="content_file" class="form-control form-control-sm" accept="video/mp4,video/webm,video/ogg,video/quicktime">
             </div>
-            <div class="col-md-3">
-                <label class="form-label small fw-semibold">Description</label>
-                <input type="text" name="description" class="form-control form-control-sm" placeholder="Brief notes...">
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Thumbnail Image</label>
+                <div class="d-flex align-items-center gap-2">
+                    <img
+                        src=""
+                        alt="Chapter thumbnail preview"
+                        id="add-thumb-preview-{{ $module->uuid }}"
+                        class="rounded border d-none"
+                        style="width: 48px; height: 34px; object-fit: cover;"
+                    >
+                    <input
+                        type="file"
+                        name="thumbnail_image"
+                        class="form-control form-control-sm chapter-thumbnail-input"
+                        data-preview-target="add-thumb-preview-{{ $module->uuid }}"
+                        accept="image/*"
+                    >
+                </div>
+                <small class="text-muted">Optional JPG, PNG, GIF or WebP (max 5MB).</small>
             </div>
-            <div class="col-md-2 d-flex align-items-center pt-4">
+        </div>
+
+        <div class="row g-3 mt-1 align-items-end">
+            <div class="col-md-8">
+                <label for="chapter-add-description-{{ $module->uuid }}" class="form-label small fw-semibold">Description <span class="text-muted">(Rich Text Editor)</span></label>
+                <textarea id="chapter-add-description-{{ $module->uuid }}" name="description" rows="4" class="form-control form-control-sm editor" placeholder="Enter chapter description..."></textarea>
+            </div>
+            <div class="col-md-2 d-flex align-items-center pb-1">
                 <div class="form-check form-switch">
                     <input type="hidden" name="is_preview" value="0">
                     <input type="checkbox" name="is_preview" value="1" class="form-check-input" id="add-preview-{{ $module->uuid }}">
                     <label class="form-check-label small" for="add-preview-{{ $module->uuid }}">Free Preview</label>
                 </div>
             </div>
-            <div class="col-md-2 d-flex align-items-end">
+            <div class="col-md-2">
                 <button type="submit" class="btn btn-sm btn-primary w-100">
                     <i class="bx bx-plus me-1"></i> Add Chapter
                 </button>

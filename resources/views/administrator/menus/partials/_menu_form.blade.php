@@ -69,7 +69,7 @@
 
     <div class="col-md-8">
         <label for="description" class="form-label fw-semibold">Description</label>
-        <input type="text" class="form-control @error('description') is-invalid @enderror" id="description" name="description" value="{{ old('description', $menu->description ?? '') }}" placeholder="Optional description of where this menu appears">
+        <textarea class="form-control editor @error('description') is-invalid @enderror" id="description" name="description" rows="3" placeholder="Optional description of where this menu appears">{{ old('description', $menu->description ?? '') }}</textarea>
         @error('description')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
 

@@ -50,6 +50,7 @@ class Chapter extends Model
         'title',
         'type',
         'description',
+        'thumbnail_image',
         'content_path',
         'video_url',
         'duration_minutes',
@@ -104,6 +105,18 @@ class Chapter extends Model
 
         if ($this->isVideo() && ! empty($this->video_url)) {
             return $this->video_url;
+        }
+
+        return null;
+    }
+
+    /**
+     * Resolve the accessible thumbnail image path if one was uploaded.
+     */
+    public function thumbnailUrl(): ?string
+    {
+        if (! empty($this->thumbnail_image)) {
+            return asset($this->thumbnail_image);
         }
 
         return null;

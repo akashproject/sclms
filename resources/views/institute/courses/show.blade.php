@@ -41,7 +41,7 @@
     @endif
 
     @php
-        $hasCurriculumError = $errors->hasAny(['module_id', 'content_file', 'video_url', 'type']);
+        $hasCurriculumError = $errors->hasAny(['module_id', 'content_file', 'video_url', 'type', 'thumbnail_image', 'description']);
         $activeTab = ($hasCurriculumError || request('tab') === 'curriculum') ? 'curriculum' : 'details';
         $totalChapters = $course->modules->sum(fn ($mod) => $mod->chapters->count());
         $canAddAnotherModule = ! $course->isSingleModule() || $course->modules->isEmpty();
@@ -296,9 +296,9 @@
                                                 <label class="form-label small fw-semibold">Code</label>
                                                 <input type="text" name="code" class="form-control form-control-sm" placeholder="MOD-01">
                                             </div>
-                                            <div class="col-md-8">
-                                                <label class="form-label small fw-semibold">Description</label>
-                                                <input type="text" name="description" class="form-control form-control-sm" placeholder="Short module overview...">
+                                            <div class="col-12">
+                                                <label for="course-inline-module-description-{{ $course->uuid }}" class="form-label small fw-semibold">Description <span class="text-muted">(Rich Text Editor)</span></label>
+                                                <textarea id="course-inline-module-description-{{ $course->uuid }}" name="description" rows="3" class="form-control form-control-sm editor" placeholder="Module overview..."></textarea>
                                             </div>
                                             <div class="col-md-4 d-flex align-items-end">
                                                 <button type="submit" class="btn btn-sm btn-primary w-100">
@@ -323,7 +323,7 @@
                                     {{ $module->title }}
                                 </h5>
                                 @if (! empty($module->description))
-                                    <small class="text-muted d-block mt-1">{{ $module->description }}</small>
+                                    <small class="text-muted d-block mt-1">{{ Str::limit(trim(html_entity_decode(strip_tags($module->description))), 120) }}</small>
                                 @endif
                             </div>
                             <div class="d-flex flex-wrap align-items-center gap-2">

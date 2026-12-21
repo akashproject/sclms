@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\OtpLoginController;
 use App\Http\Controllers\IndexController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicStorageController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -36,5 +37,9 @@ Route::middleware(['auth'])->group(function () {
 require __DIR__.'/supeadmin.php';
 require __DIR__.'/settings.php';
 require __DIR__.'/institute.php';
+
+Route::get('/storage/{path}', [PublicStorageController::class, 'show'])
+    ->where('path', '.*')
+    ->name('storage.public');
 
 Route::get('/{slug}', [PageController::class, 'index'])->where('slug', '([A-Za-z0-9\-]+)')->name('page');

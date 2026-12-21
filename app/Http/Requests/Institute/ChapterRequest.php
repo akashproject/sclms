@@ -50,6 +50,7 @@ abstract class ChapterRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'type' => ['required', Rule::in(Chapter::ALLOWED_TYPES)],
             'description' => ['nullable', 'string'],
+            'thumbnail_image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:5120'],
             'content_file' => $fileRules,
             'video_url' => ['nullable', 'url', 'max:500'],
             'duration_minutes' => ['nullable', 'integer', 'min:1', 'max:10000'],

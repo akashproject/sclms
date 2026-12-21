@@ -304,7 +304,7 @@ class MenuController extends Controller
             'institute_id' => ['nullable', 'integer', 'exists:institutes,id'],
             'roles' => ['nullable', 'array'],
             'roles.*' => ['string', 'max:60'],
-            'description' => ['nullable', 'string', 'max:500'],
+            'description' => ['nullable', 'string', 'max:5000'],
             'status' => ['required', Rule::in(['0', '1', 0, 1])],
         ]);
     }

@@ -77,8 +77,8 @@
                     </div>
 
                     <div class="col-12">
-                        <label for="description" class="form-label fw-semibold">Module Description</label>
-                        <textarea name="description" id="description" rows="3" class="form-control @error('description') is-invalid @enderror" placeholder="Overview of topics covered in this module...">{{ old('description') }}</textarea>
+                        <label for="description" class="form-label fw-semibold">Module Description <span class="text-muted small">(Rich Text Editor)</span></label>
+                        <textarea name="description" id="description" rows="6" class="form-control editor @error('description') is-invalid @enderror" placeholder="Overview of topics covered in this module...">{{ old('description') }}</textarea>
                     </div>
                 </div>
 

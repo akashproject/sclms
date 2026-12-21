@@ -116,25 +116,7 @@
 <!--Wave Effects -->
 <script src="{{ url('assets/administrator/js/own.js') }}"></script>
 <script src="{{ url('assets/frontend/js/main.js') }}"></script>
-<script>
-    $('#zero_config').DataTable();
-    tinymce.init({
-        selector : ".editor",
-        plugins: 'emoticons wordcount help code lists',
-        menubar : true,
-        toolbar: "undo redo | bold italic underline strikethrough | fontselect fontsizeselect formatselect | alignleft aligncenter alignright alignjustify | outdent indent |  numlist bullist checklist | forecolor backcolor casechange permanentpen formatpainter removeformat | pagebreak | charmap emoticons | fullscreen  preview save print | insertfile image media pageembed template link anchor codesample | a11ycheck"
-    });
-</script>
-
-<script>
-    Dropzone.options.dropzonewidget = { 
-        maxFilesize: 150, // 2 MB
-        success: function(file, response){ // Dropzone upload response
-            var html = '<div class="file-content text-center"><a href="#imageBox" class="image-thumbnail open-popup-link" data-id="'+response.id+'"><img src="'+`${globalUrl}`+response.path+'/'+response.filename+'" alt="" style="width:100%"><span> '+response.name+' </span></a><a target="_blank" href="'+`${globalUrl}`+'administrator/view-file/'+response.id+'" style="display:block">Edit</a></div>';
-            $(".image-thumbnail-container").prepend(html);
-        }
-    };
-</script>
+@include('components.tinymce_scripts')
 @yield('script')
 </body>
 </html>

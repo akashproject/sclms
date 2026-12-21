@@ -38,6 +38,7 @@ class ChapterController extends Controller
             $module->id,
             $defaultOrder,
             $request->file('content_file'),
+            $request->file('thumbnail_image'),
         );
 
         Chapter::create($payload);
@@ -63,6 +64,7 @@ class ChapterController extends Controller
             $chapter->module_id,
             $chapter->order,
             $request->file('content_file'),
+            $request->file('thumbnail_image'),
             $chapter,
         );
 
@@ -110,10 +112,12 @@ class ChapterController extends Controller
         int $moduleId,
         int $fallbackOrder,
         ?UploadedFile $uploadedFile = null,
+        ?UploadedFile $thumbnailFile = null,
         ?Chapter $existing = null
     ): array {
         $type = (string) $validated['type'];
         $contentPath = $existing?->content_path;
+        $thumbnailPath = $existing?->thumbnail_image;
         $videoUrl = null;
         if ($type === Chapter::TYPE_VIDEO) {
             $videoUrl = array_key_exists('video_url', $validated)
@@ -135,11 +139,22 @@ class ChapterController extends Controller
             $contentPath = '/storage/'.$storedPath;
         }
 
+        if ($thumbnailFile instanceof UploadedFile) {
+            $this->deleteStoredFile($existing?->thumbnail_image);
+            $storedThumbnail = $thumbnailFile->store('chapters/thumbnails', 'public');
+            $thumbnailPath = '/storage/'.$storedThumbnail;
+        }
+
+        $description = array_key_exists('description', $validated)
+            ? $validated['description']
+            : $existing?->description;
+
         return [
             'module_id' => $moduleId,
             'title' => (string) $validated['title'],
             'type' => $type,
-            'description' => $validated['description'] ?? null,
+            'description' => $description,
+            'thumbnail_image' => $thumbnailPath,
             'content_path' => $contentPath,
             'video_url' => $videoUrl,
             'duration_minutes' => $validated['duration_minutes'] ?? null,

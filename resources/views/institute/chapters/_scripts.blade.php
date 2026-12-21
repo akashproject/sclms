@@ -26,9 +26,30 @@
             });
         }
 
+        function previewChapterThumbnail(inputEl) {
+            const previewId = inputEl.dataset.previewTarget;
+            const previewEl = previewId ? document.getElementById(previewId) : null;
+            if (! previewEl || ! inputEl.files || ! inputEl.files[0]) {
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function (event) {
+                previewEl.src = event.target.result;
+                previewEl.classList.remove('d-none');
+            };
+            reader.readAsDataURL(inputEl.files[0]);
+        }
+
         document.addEventListener('change', function (event) {
-            if (event.target && event.target.classList && event.target.classList.contains('chapter-type-select')) {
+            if (! event.target || ! event.target.classList) {
+                return;
+            }
+
+            if (event.target.classList.contains('chapter-type-select')) {
                 toggleChapterTypeFields(event.target);
+            } else if (event.target.classList.contains('chapter-thumbnail-input')) {
+                previewChapterThumbnail(event.target);
             }
         });
 

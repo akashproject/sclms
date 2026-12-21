@@ -40,7 +40,7 @@
     @endif
 
     @php
-        $hasChapterError = $errors->hasAny(['content_file', 'video_url', 'type']);
+        $hasChapterError = $errors->hasAny(['content_file', 'video_url', 'type', 'thumbnail_image', 'description']);
         $activeTab = ($hasChapterError || request('tab') === 'chapters') ? 'chapters' : 'details';
     @endphp
 
@@ -104,8 +104,8 @@
                         </div>
 
                         <div class="col-12">
-                            <label for="description" class="form-label fw-semibold">Description</label>
-                            <textarea name="description" id="description" rows="3" class="form-control">{{ old('description', $module->description) }}</textarea>
+                            <label for="description" class="form-label fw-semibold">Module Description <span class="text-muted small">(Rich Text Editor)</span></label>
+                            <textarea name="description" id="description" rows="6" class="form-control editor">{{ old('description', $module->description) }}</textarea>
                         </div>
                     </div>
 

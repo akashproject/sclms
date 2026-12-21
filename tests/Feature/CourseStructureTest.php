@@ -470,3 +470,207 @@ test('accounts course seeder idempotently seeds accounts course with excel, tall
             ->and($module->standaloneCourse->course_type)->toBe(Course::TYPE_SINGLE_MODULE);
     }
 });
+
+test('chapters support description and thumbnail image upload, display, replacement, and validation', function () {
+    Storage::fake('public');
+
+    $module = Module::factory()->create([
+        'institute_id' => $this->institute->id,
+        'title' => 'Financial Modeling',
+    ]);
+
+    $course = Course::factory()->create([
+        'institute_id' => $this->institute->id,
+        'course_type' => Course::TYPE_MULTI_MODULE,
+        'title' => 'Corporate Finance',
+    ]);
+    $course->modules()->attach($module->id, ['order' => 1]);
+
+    $firstThumb = UploadedFile::fake()->image('chapter-thumb-1.jpg', 320, 180);
+
+    // Create chapter with description and thumbnail image
+    $this->actingAs($this->instituteAdmin)
+        ->post("http://apex.sclms.local/modules/{$module->uuid}/chapters", [
+            'title' => 'Valuation Walkthrough',
+            'type' => Chapter::TYPE_VIDEO,
+            'video_url' => 'https://videos.example.com/valuation.mp4',
+            'description' => 'Step-by-step DCF model overview.',
+            'thumbnail_image' => $firstThumb,
+            'order' => 1,
+        ])
+        ->assertRedirect();
+
+    $chapter = Chapter::where('module_id', $module->id)->firstOrFail();
+    expect($chapter->description)->toBe('Step-by-step DCF model overview.')
+        ->and($chapter->thumbnail_image)->toStartWith('/storage/chapters/thumbnails/');
+
+    $firstThumbRelative = substr((string) $chapter->thumbnail_image, 9);
+    Storage::disk('public')->assertExists($firstThumbRelative);
+
+    // Both module view and course curriculum view render thumbnail and description
+    $this->actingAs($this->instituteAdmin)
+        ->get("http://apex.sclms.local/view-module/{$module->uuid}?tab=chapters")
+        ->assertSuccessful()
+        ->assertSee('Step-by-step DCF model overview.')
+        ->assertSee((string) $chapter->thumbnail_image, false)
+        ->assertSee('name="thumbnail_image"', false);
+
+    $this->actingAs($this->instituteAdmin)
+        ->get("http://apex.sclms.local/view-course/{$course->uuid}?tab=curriculum")
+        ->assertSuccessful()
+        ->assertSee('Step-by-step DCF model overview.')
+        ->assertSee((string) $chapter->thumbnail_image, false);
+
+    // Update description only keeps existing thumbnail intact
+    $this->actingAs($this->instituteAdmin)
+        ->put("http://apex.sclms.local/chapters/{$chapter->uuid}", [
+            'title' => 'Valuation Walkthrough Updated',
+            'type' => Chapter::TYPE_VIDEO,
+            'video_url' => 'https://videos.example.com/valuation.mp4',
+            'description' => 'Updated DCF summary.',
+        ])
+        ->assertRedirect();
+
+    $chapter->refresh();
+    expect($chapter->description)->toBe('Updated DCF summary.')
+        ->and($chapter->thumbnail_image)->toBe('/storage/'.$firstThumbRelative);
+    Storage::disk('public')->assertExists($firstThumbRelative);
+
+    // Replace thumbnail deletes previous file from disk
+    $secondThumb = UploadedFile::fake()->image('chapter-thumb-2.png', 320, 180);
+
+    $this->actingAs($this->instituteAdmin)
+        ->put("http://apex.sclms.local/chapters/{$chapter->uuid}", [
+            'title' => 'Valuation Walkthrough Updated',
+            'type' => Chapter::TYPE_VIDEO,
+            'video_url' => 'https://videos.example.com/valuation.mp4',
+            'description' => 'Final DCF summary.',
+            'thumbnail_image' => $secondThumb,
+        ])
+        ->assertRedirect();
+
+    $chapter->refresh();
+    $secondThumbRelative = substr((string) $chapter->thumbnail_image, 9);
+    Storage::disk('public')->assertMissing($firstThumbRelative);
+    Storage::disk('public')->assertExists($secondThumbRelative);
+
+    // Invalid non-image file is rejected on thumbnail_image
+    $this->actingAs($this->instituteAdmin)
+        ->post("http://apex.sclms.local/modules/{$module->uuid}/chapters", [
+            'title' => 'Invalid Thumbnail Chapter',
+            'type' => Chapter::TYPE_VIDEO,
+            'video_url' => 'https://videos.example.com/bad-thumb.mp4',
+            'thumbnail_image' => UploadedFile::fake()->create('not-an-image.pdf', 100, 'application/pdf'),
+        ])
+        ->assertSessionHasErrors('thumbnail_image');
+});
+
+test('tinymce editor script and description editor class render across admin and institute panels and persist rich text', function () {
+    $module = Module::factory()->create([
+        'institute_id' => $this->institute->id,
+        'title' => 'Taxation & GST',
+        'description' => '<p>Initial <strong>GST</strong> syllabus.</p>',
+    ]);
+
+    $chapter = Chapter::factory()->create([
+        'module_id' => $module->id,
+        'title' => 'Input Tax Credit',
+        'description' => '<p>Claiming <em>ITC</em> accurately.</p>',
+    ]);
+
+    $course = Course::factory()->create([
+        'institute_id' => $this->institute->id,
+        'title' => 'Chartered Bookkeeping',
+    ]);
+    $course->modules()->attach($module->id, ['order' => 0]);
+
+    // Admin panel layouts include TinyMCE 5.10.0, shared init helper, and editor class on description fields
+    $this->actingAs($this->superAdmin)
+        ->get(route('admin-add-page'))
+        ->assertSuccessful()
+        ->assertSee('tinymce.min.js')
+        ->assertSee('initTinyMceEditors')
+        ->assertSee('class="form-control editor"', false)
+        ->assertSee('id="description"', false);
+
+    $this->actingAs($this->superAdmin)
+        ->get(route('admin-add-menu'))
+        ->assertSuccessful()
+        ->assertSee('tinymce.min.js')
+        ->assertSee('initTinyMceEditors')
+        ->assertSee('editor')
+        ->assertSee('id="description"', false);
+
+    // Institute Module Add & View pages enable TinyMCE on module, add-chapter, and edit-chapter descriptions
+    $this->actingAs($this->instituteAdmin)
+        ->get('http://apex.sclms.local/add-module')
+        ->assertSuccessful()
+        ->assertSee('tinymce.min.js')
+        ->assertSee('initTinyMceEditors')
+        ->assertSee('shown.bs.tab')
+        ->assertSee('shown.bs.collapse')
+        ->assertSee('form-control editor', false);
+
+    $this->actingAs($this->instituteAdmin)
+        ->get("http://apex.sclms.local/view-module/{$module->uuid}?tab=chapters")
+        ->assertSuccessful()
+        ->assertSee('tinymce.min.js')
+        ->assertSee('initTinyMceEditors')
+        ->assertSee("id=\"chapter-add-description-{$module->uuid}\"", false)
+        ->assertSee("id=\"chapter-edit-description-{$chapter->uuid}\"", false)
+        ->assertSee('Claiming ITC accurately.');
+
+    // Institute Course Add & View pages enable TinyMCE on course and inline module descriptions
+    $this->actingAs($this->instituteAdmin)
+        ->get('http://apex.sclms.local/add-course')
+        ->assertSuccessful()
+        ->assertSee('tinymce.min.js')
+        ->assertSee('initTinyMceEditors')
+        ->assertSee('name="description"', false);
+
+    $this->actingAs($this->instituteAdmin)
+        ->get("http://apex.sclms.local/view-course/{$course->uuid}?tab=curriculum")
+        ->assertSuccessful()
+        ->assertSee('tinymce.min.js')
+        ->assertSee('initTinyMceEditors')
+        ->assertSee("id=\"course-inline-module-description-{$course->uuid}\"", false)
+        ->assertSee('Initial GST syllabus.');
+
+    // Persisting HTML description on Module and Chapter saves cleanly and renders readable text
+    $richModuleHtml = '<p>Updated <strong>Advanced GST</strong> module notes.</p>';
+    $richChapterHtml = '<p>Revised <strong>GSTR-2B</strong> reconciliation guide.</p>';
+
+    $this->actingAs($this->instituteAdmin)
+        ->put('http://apex.sclms.local/update-module', [
+            'uuid' => $module->uuid,
+            'title' => 'Taxation & GST',
+            'status' => 'active',
+            'description' => $richModuleHtml,
+        ])
+        ->assertRedirect();
+
+    $this->actingAs($this->instituteAdmin)
+        ->put("http://apex.sclms.local/chapters/{$chapter->uuid}", [
+            'title' => 'Input Tax Credit',
+            'type' => Chapter::TYPE_VIDEO,
+            'video_url' => 'https://videos.example.com/itc.mp4',
+            'description' => $richChapterHtml,
+        ])
+        ->assertRedirect();
+
+    $module->refresh();
+    $chapter->refresh();
+
+    expect($module->description)->toBe($richModuleHtml)
+        ->and($chapter->description)->toBe($richChapterHtml);
+
+    $this->actingAs($this->instituteAdmin)
+        ->get("http://apex.sclms.local/view-module/{$module->uuid}?tab=chapters")
+        ->assertSuccessful()
+        ->assertSee('Revised GSTR-2B reconciliation guide.');
+
+    $this->actingAs($this->instituteAdmin)
+        ->get("http://apex.sclms.local/view-course/{$course->uuid}?tab=curriculum")
+        ->assertSuccessful()
+        ->assertSee('Updated Advanced GST module notes.');
+});
