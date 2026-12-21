@@ -161,8 +161,8 @@ test('students are blocked from institute-admin CRUD routes and cross-institute 
 })->with([
     'institute admin prefix root' => ['/institute'],
     'institute admin prefix centers' => ['/institute/centers'],
+    'institute admin prefix courses' => ['/institute/courses'],
     'centers index' => ['/centers'],
-    'courses index' => ['/courses'],
     'add course' => ['/add-course'],
     'modules index' => ['/modules'],
     'students index' => ['/students'],

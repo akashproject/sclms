@@ -8,6 +8,7 @@ use App\Http\Controllers\Institute\ModuleController;
 use App\Http\Controllers\Institute\StudentController;
 use App\Http\Controllers\Institute\TrainerController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Student\CourseController as StudentCourseController;
 use App\Models\Institute;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,7 +40,9 @@ $registerInstituteRoutes = function (bool $named = true, bool $includeRoot = fal
     $route('put', '/restore-all-center', [CenterController::class, 'restoreAll'], 'institute-restore-all-center');
 
     // Courses & Course Curriculum
-    $route('get', '/courses', [CourseController::class, 'index'], 'institute-courses');
+    if (! $named) {
+        $route('get', '/courses', [CourseController::class, 'index'], 'institute-courses');
+    }
     $route('get', '/trash-courses', [CourseController::class, 'trash'], 'institute-trash-courses');
     $route('get', '/add-course', [CourseController::class, 'add'], 'institute-add-course');
     $route('get', '/view-course/{uuid}', [CourseController::class, 'show'], 'institute-view-course');
@@ -96,6 +99,8 @@ Route::domain('{institute:subdomain}.'.$domain)->group(function () use ($registe
     Route::group(['middleware' => ['auth']], function () {
         Route::get('/', [IndexController::class, 'portal'])->name('institute-dashboard');
         Route::get('/dashboard', [IndexController::class, 'portal']);
+        Route::get('/courses', [CourseController::class, 'index'])->name('institute-courses');
+        Route::get('/courses/{uuid}', [StudentCourseController::class, 'show'])->name('student-courses.show');
         Route::get('/profile', [ProfileController::class, 'index'])->name('institute-profile');
         Route::put('/profile', [ProfileController::class, 'update'])->name('institute-profile.update');
         Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('institute-profile.password');

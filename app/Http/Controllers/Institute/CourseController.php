@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Institute;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Institute\Concerns\ResolvesInstituteContext;
+use App\Http\Controllers\Student\CourseController as StudentCourseController;
 use App\Http\Requests\Institute\StoreModuleRequest;
 use App\Models\Course;
 use App\Models\Institute;
 use App\Models\Module;
 use App\Models\Teacher;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,12 +24,43 @@ class CourseController extends Controller
     use ResolvesInstituteContext;
 
     /**
-     * Display a listing of courses for the institute.
+     * Display a listing of courses, serving the frontend grid view to students
+     * and the management table view to institute staff and administrators.
      */
-    public function index(Request $request): View
+    public function index(Request $request, ?Institute $institute = null): View|RedirectResponse
     {
-        $instituteId = $this->requireInstituteId($request);
-        $subdomainParam = $this->resolveSubdomain($request);
+        $user = $request->user();
+
+        if (! $user instanceof User) {
+            return redirect()->route('login');
+        }
+
+        $targetInstitute = $institute ?? $request->attributes->get('institute');
+        if (! $targetInstitute instanceof Institute) {
+            $routeInstitute = $request->route('institute');
+            if ($routeInstitute instanceof Institute) {
+                $targetInstitute = $routeInstitute;
+            } elseif (is_string($routeInstitute) && $routeInstitute !== '') {
+                $targetInstitute = Institute::where('subdomain', $routeInstitute)->first();
+            }
+        }
+
+        if (! $user->isSuperAdminOrAdmin()) {
+            if (! $targetInstitute instanceof Institute || ! $user->belongsToInstitute($targetInstitute)) {
+                abort(403, 'Invalid access.');
+            }
+        }
+
+        if ($user->isStudent() && ! $user->isInstituteAdmin() && ! $user->isSuperAdminOrAdmin()) {
+            return app(StudentCourseController::class)->index($request, $targetInstitute);
+        }
+
+        $instituteId = $targetInstitute instanceof Institute
+            ? (int) $targetInstitute->id
+            : $this->requireInstituteId($request);
+        $subdomainParam = $targetInstitute instanceof Institute && ! empty($targetInstitute->subdomain)
+            ? $targetInstitute->subdomain
+            : $this->resolveSubdomain($request);
         $search = $request->input('search');
         $status = $request->input('status');
         $courseType = $request->input('course_type');

@@ -181,6 +181,14 @@ class MenuSeeder extends Seeder
                         'roles' => ['student'],
                     ],
                     [
+                        'title' => 'Courses',
+                        'route_name' => 'institute-courses',
+                        'url' => '/courses',
+                        'active_patterns' => ['institute-courses', 'student-courses*'],
+                        'icon_class' => 'fa-solid fa-book-open',
+                        'roles' => ['student'],
+                    ],
+                    [
                         'title' => 'My Profile',
                         'route_name' => 'institute-profile',
                         'url' => '/my-profile',
