@@ -220,6 +220,7 @@ class CourseController extends Controller
      */
     public function show(Request $request, mixed $institute, ?string $uuid = null): View
     {
+        
         $targetUuid = $uuid ?: (string) $request->route('uuid');
         $instituteId = $this->requireInstituteId($request);
 
